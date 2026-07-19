@@ -1,6 +1,22 @@
 import Testing
 @testable import Sieve
 
+@Test("[Implementation] ASCII exposes named ranges and byte classifications")
+func asciiRangesAndClassifications() {
+    #expect(ASCII.digits == (UInt8(ascii: "0")...UInt8(ascii: "9")))
+    #expect(ASCII.uppercase == (UInt8(ascii: "A")...UInt8(ascii: "Z")))
+    #expect(ASCII.lowercase == (UInt8(ascii: "a")...UInt8(ascii: "z")))
+
+    #expect(ASCII.isDigit(UInt8(ascii: "7")))
+    #expect(ASCII.isUppercase(UInt8(ascii: "Q")))
+    #expect(ASCII.isLowercase(UInt8(ascii: "q")))
+    #expect(!ASCII.isLowercase(ASCII.leftSquareBracket))
+
+    #expect(ASCII.lowercased(UInt8(ascii: "Q")) == UInt8(ascii: "q"))
+    #expect(ASCII.uppercased(UInt8(ascii: "q")) == UInt8(ascii: "Q"))
+    #expect(ASCII.lowercased(ASCII.colon) == ASCII.colon)
+}
+
 @Test("Lexer returns or suppresses comments without returning whitespace")
 func commentMode() throws {
     cites(.init("2.3", "Comments are semantically equivalent to whitespace."))

@@ -447,7 +447,7 @@ internal struct Parser {
         at offset: Int
     ) throws(Sieve.CompileError) -> [UInt8]? {
         guard let colon = body.firstIndex(of: 0x3A) else { return nil }
-        let name = String(decoding: body[..<colon].map(asciiLower), as: UTF8.self)
+        let name = String(decoding: body[..<colon].map(ASCII.lowercased), as: UTF8.self)
         let content = Array(body[(colon + 1)...])
 
         if name == "hex" {
@@ -598,7 +598,7 @@ internal struct Parser {
 }
 
 internal func asciiLowercased(_ value: String) -> String {
-    String(decoding: value.utf8.map(asciiLower), as: UTF8.self)
+    String(decoding: value.utf8.map(ASCII.lowercased), as: UTF8.self)
 }
 
 private func isBlank(_ byte: UInt8) -> Bool {

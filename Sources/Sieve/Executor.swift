@@ -147,8 +147,8 @@ private func matches(_ value: String, key: String, options: MatchOptions) -> Boo
     var valueBytes = Array(value.utf8)
     var keyBytes = Array(key.utf8)
     if options.comparator == .asciiCasemap {
-        valueBytes = valueBytes.map(asciiLower)
-        keyBytes = keyBytes.map(asciiLower)
+        valueBytes = valueBytes.map(ASCII.lowercased)
+        keyBytes = keyBytes.map(ASCII.lowercased)
     }
 
     switch options.matchType {
