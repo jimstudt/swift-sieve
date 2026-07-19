@@ -1,13 +1,15 @@
 internal struct Parser {
     private let source: String
     private let lexemes: [Lexeme]
+    private let newlineMode: Sieve.NewlineMode
     private var index = 0
     private var capabilities: Set<String> = []
     private let maximumDepth = 64
 
-    init(source: String, lexemes: [Lexeme]) {
+    init(source: String, lexemes: [Lexeme], newlineMode: Sieve.NewlineMode) {
         self.source = source
         self.lexemes = lexemes
+        self.newlineMode = newlineMode
     }
 
     mutating func parseProgram() throws(Sieve.CompileError) -> [Command] {
@@ -357,9 +359,16 @@ internal struct Parser {
         while cursor < end {
             if bytes[cursor] == 0x5C {
                 cursor += 1
+                output.append(bytes[cursor])
+                cursor += 1
+            } else if let length = lineEndingLength(at: cursor, bytes: bytes) {
+                output.append(0x0D)
+                output.append(0x0A)
+                cursor += length
+            } else {
+                output.append(bytes[cursor])
+                cursor += 1
             }
-            output.append(bytes[cursor])
-            cursor += 1
         }
         return String(decoding: output, as: UTF8.self)
     }
@@ -368,9 +377,9 @@ internal struct Parser {
         let utf8 = source.utf8Span
         let bytes = utf8.span
         var cursor = token.range.lowerBound + 5
-        while cursor + 1 < token.range.upperBound {
-            if bytes[cursor] == 0x0D, bytes[cursor + 1] == 0x0A {
-                cursor += 2
+        while cursor < token.range.upperBound {
+            if let length = lineEndingLength(at: cursor, bytes: bytes) {
+                cursor += length
                 break
             }
             cursor += 1
@@ -379,9 +388,10 @@ internal struct Parser {
         var output: [UInt8] = []
         while cursor < token.range.upperBound {
             let lineStart = cursor
-            while bytes[cursor] != 0x0D { cursor += 1 }
+            while lineEndingLength(at: cursor, bytes: bytes) == nil { cursor += 1 }
             let lineEnd = cursor
-            cursor += 2
+            let endingLength = lineEndingLength(at: cursor, bytes: bytes)!
+            cursor += endingLength
             if lineEnd == lineStart + 1, bytes[lineStart] == 0x2E { break }
             let contentStart = lineEnd > lineStart + 1 && bytes[lineStart] == 0x2E && bytes[lineStart + 1] == 0x2E
                 ? lineStart + 1
@@ -552,7 +562,11 @@ internal struct Parser {
     private func location(of token: Lexeme) -> Sieve.SourceLocation {
         let utf8 = source.utf8Span
         let bytes = utf8.span
-        return sourceLocation(at: token.range.lowerBound, in: bytes)
+        return sourceLocation(
+            at: token.range.lowerBound,
+            in: bytes,
+            newlineMode: newlineMode
+        )
     }
 
     private func error(
@@ -562,7 +576,24 @@ internal struct Parser {
     ) -> Sieve.CompileError {
         let utf8 = source.utf8Span
         let bytes = utf8.span
-        return .init(category: category, message: message, location: sourceLocation(at: offset, in: bytes))
+        return .init(
+            category: category,
+            message: message,
+            location: sourceLocation(at: offset, in: bytes, newlineMode: newlineMode)
+        )
+    }
+
+    private func lineEndingLength(at offset: Int, bytes: Span<UInt8>) -> Int? {
+        guard offset < bytes.count else { return nil }
+        if bytes[offset] == 0x0D,
+           offset + 1 < bytes.count,
+           bytes[offset + 1] == 0x0A {
+            return 2
+        }
+        guard newlineMode == .tolerateBareNewlines else { return nil }
+        if bytes[offset] == 0x0A { return 1 }
+        if isUnicodeLineSeparator(at: offset, bytes: bytes) { return 3 }
+        return nil
     }
 }
 

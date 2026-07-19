@@ -22,10 +22,12 @@ internal struct Lexeme: Equatable, Sendable {
 
 internal struct Lexer {
     private let returnComments: Bool
+    private let newlineMode: Sieve.NewlineMode
     private var index = 0
 
-    init(returnComments: Bool) {
+    init(returnComments: Bool, newlineMode: Sieve.NewlineMode = .strict) {
         self.returnComments = returnComments
+        self.newlineMode = newlineMode
     }
 
     mutating func lex(bytes: Span<UInt8>) throws(Sieve.CompileError) -> [Lexeme] {
@@ -39,9 +41,13 @@ internal struct Lexer {
             case 0x20, 0x09:
                 index += 1
             case 0x0D:
-                try consumeCRLF(bytes: bytes)
+                try consumeLineEnding(bytes: bytes)
             case 0x0A:
-                throw error("LF must be preceded by CR", at: index, bytes: bytes)
+                if newlineMode == .tolerateBareNewlines {
+                    index += 1
+                } else {
+                    throw error("LF must be preceded by CR", at: index, bytes: bytes)
+                }
             case 0x23:
                 let comment = try consumeHashComment(bytes: bytes)
                 if returnComments { result.append(comment) }
@@ -76,6 +82,9 @@ internal struct Lexer {
                 result.append(single(.comma))
             case 0x3B:
                 result.append(single(.semicolon))
+            case 0xE2 where newlineMode == .tolerateBareNewlines
+                && isUnicodeLineSeparator(at: index, bytes: bytes):
+                index += 3
             case 0x80...0xFF:
                 throw error("non-ASCII text is only permitted in strings and comments", at: index, bytes: bytes)
             default:
@@ -91,41 +100,51 @@ internal struct Lexer {
         return Lexeme(kind: kind, range: start..<index)
     }
 
-    private mutating func consumeCRLF(bytes: Span<UInt8>) throws(Sieve.CompileError) {
-        guard peek(1, bytes: bytes) == 0x0A else {
-            throw error("CR must be followed by LF", at: index, bytes: bytes)
+    private mutating func consumeLineEnding(bytes: Span<UInt8>) throws(Sieve.CompileError) {
+        guard let length = lineEndingLength(at: index, bytes: bytes) else {
+            if bytes[index] == 0x0D {
+                throw error("CR must be followed by LF", at: index, bytes: bytes)
+            }
+            throw error("expected a recognized line ending", at: index, bytes: bytes)
         }
-        index += 2
+        index += length
     }
 
     private mutating func consumeHashComment(bytes: Span<UInt8>) throws(Sieve.CompileError) -> Lexeme {
         let start = index
         index += 1
         while index < bytes.count {
+            if let length = lineEndingLength(at: index, bytes: bytes) {
+                index += length
+                return Lexeme(kind: .comment, range: start..<index)
+            }
             switch bytes[index] {
             case 0:
                 throw error("NUL is not permitted in a comment", at: index, bytes: bytes)
             case 0x0D:
-                try consumeCRLF(bytes: bytes)
-                return Lexeme(kind: .comment, range: start..<index)
+                throw error("CR must be followed by LF", at: index, bytes: bytes)
             case 0x0A:
                 throw error("LF must be preceded by CR", at: index, bytes: bytes)
             default:
                 index += 1
             }
         }
-        throw error("hash comment must end with CRLF", at: start, bytes: bytes)
+        throw error("hash comment must end with a recognized line ending", at: start, bytes: bytes)
     }
 
     private mutating func consumeBracketComment(bytes: Span<UInt8>) throws(Sieve.CompileError) -> Lexeme {
         let start = index
         index += 2
         while index < bytes.count {
+            if let length = lineEndingLength(at: index, bytes: bytes) {
+                index += length
+                continue
+            }
             switch bytes[index] {
             case 0:
                 throw error("NUL is not permitted in a comment", at: index, bytes: bytes)
             case 0x0D:
-                try consumeCRLF(bytes: bytes)
+                throw error("CR must be followed by LF", at: index, bytes: bytes)
             case 0x0A:
                 throw error("LF must be preceded by CR", at: index, bytes: bytes)
             case 0x2A where peek(1, bytes: bytes) == 0x2F:
@@ -142,6 +161,10 @@ internal struct Lexer {
         let start = index
         index += 1
         while index < bytes.count {
+            if let length = lineEndingLength(at: index, bytes: bytes) {
+                index += length
+                continue
+            }
             switch bytes[index] {
             case 0:
                 throw error("NUL is not permitted in a quoted string", at: index, bytes: bytes)
@@ -152,12 +175,14 @@ internal struct Lexer {
                 guard let next = peek(1, bytes: bytes) else {
                     throw error("unterminated quoted string", at: start, bytes: bytes)
                 }
-                if next == 0 || next == 0x0D || next == 0x0A {
+                if next == 0 || next == 0x0D || next == 0x0A
+                    || (newlineMode == .tolerateBareNewlines
+                        && isUnicodeLineSeparator(at: index + 1, bytes: bytes)) {
                     throw error("invalid quoted-string escape", at: index, bytes: bytes)
                 }
                 index += 2
             case 0x0D:
-                try consumeCRLF(bytes: bytes)
+                throw error("CR must be followed by LF", at: index, bytes: bytes)
             case 0x0A:
                 throw error("LF must be preceded by CR", at: index, bytes: bytes)
             default:
@@ -185,25 +210,28 @@ internal struct Lexer {
         if index < bytes.count, bytes[index] == 0x23 {
             _ = try consumeHashComment(bytes: bytes)
         } else {
-            guard index < bytes.count, bytes[index] == 0x0D else {
-                throw error("text: must be followed by CRLF or a hash comment", at: index, bytes: bytes)
+            guard index < bytes.count, lineEndingLength(at: index, bytes: bytes) != nil else {
+                throw error("text: must be followed by a line ending or a hash comment", at: index, bytes: bytes)
             }
-            try consumeCRLF(bytes: bytes)
+            try consumeLineEnding(bytes: bytes)
         }
 
         while index < bytes.count {
             let lineStart = index
-            while index < bytes.count, bytes[index] != 0x0D, bytes[index] != 0x0A {
+            while index < bytes.count, lineEndingLength(at: index, bytes: bytes) == nil {
                 if bytes[index] == 0 {
                     throw error("NUL is not permitted in a multiline string", at: index, bytes: bytes)
                 }
+                if bytes[index] == 0x0D || bytes[index] == 0x0A {
+                    break
+                }
                 index += 1
             }
-            guard index < bytes.count, bytes[index] == 0x0D, peek(1, bytes: bytes) == 0x0A else {
-                throw error("multiline string lines must end with CRLF", at: index, bytes: bytes)
+            guard index < bytes.count, let endingLength = lineEndingLength(at: index, bytes: bytes) else {
+                throw error("multiline string line has an invalid line ending", at: index, bytes: bytes)
             }
             let isTerminator = index == lineStart + 1 && bytes[lineStart] == 0x2E
-            index += 2
+            index += endingLength
             if isTerminator {
                 return Lexeme(kind: .multilineString, range: start..<index)
             }
@@ -253,8 +281,32 @@ internal struct Lexer {
     }
 
     private func error(_ message: String, at offset: Int, bytes: Span<UInt8>) -> Sieve.CompileError {
-        .init(category: .lexical, message: message, location: sourceLocation(at: offset, in: bytes))
+        .init(
+            category: .lexical,
+            message: message,
+            location: sourceLocation(at: offset, in: bytes, newlineMode: newlineMode)
+        )
     }
+
+    private func lineEndingLength(at offset: Int, bytes: Span<UInt8>) -> Int? {
+        guard offset < bytes.count else { return nil }
+        if bytes[offset] == 0x0D,
+           offset + 1 < bytes.count,
+           bytes[offset + 1] == 0x0A {
+            return 2
+        }
+        guard newlineMode == .tolerateBareNewlines else { return nil }
+        if bytes[offset] == 0x0A { return 1 }
+        if isUnicodeLineSeparator(at: offset, bytes: bytes) { return 3 }
+        return nil
+    }
+}
+
+internal func isUnicodeLineSeparator(at offset: Int, bytes: Span<UInt8>) -> Bool {
+    offset + 2 < bytes.count
+        && bytes[offset] == 0xE2
+        && bytes[offset + 1] == 0x80
+        && bytes[offset + 2] == 0xA8
 }
 
 internal func asciiLower(_ byte: UInt8) -> UInt8 {

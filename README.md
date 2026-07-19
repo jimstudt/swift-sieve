@@ -40,6 +40,21 @@ let program = try Sieve.compile(source)
 let actions = try program.execute(message: message)
 ```
 
+Compilation is RFC-strict by default and accepts only CRLF line endings. To
+read scripts rewritten by software that emits LF or U+2028 LINE SEPARATOR,
+select the tolerant mode:
+
+```swift
+let program = try Sieve.compile(
+    source,
+    newlineMode: .tolerateBareNewlines
+)
+```
+
+Tolerant line endings inside quoted and multiline strings are normalized to
+CRLF in the compiled value. A bare CR and U+2029 PARAGRAPH SEPARATOR remain
+invalid.
+
 `Sieve.Program` is immutable and `Sendable`; its enum-and-array representation
 is intentionally private. `execute` returns `[Sieve.Action]` in script order:
 
@@ -96,9 +111,10 @@ remain valid UTF-8. RFC 5228 also permits arbitrary non-UTF-8 string octets;
 this implementation intentionally rejects an `encoded-character` expansion
 that would produce invalid UTF-8.
 
-Outside strings and comments, the compiler enforces ASCII input, rejects NUL,
-and accepts line endings only as CRLF. Capability names remain case-sensitive;
-language identifiers and tags are ASCII case-insensitive.
+Outside strings and comments, the compiler enforces ASCII input and rejects
+NUL. Strict mode accepts line endings only as CRLF; the opt-in tolerant mode
+also accepts LF and U+2028 LINE SEPARATOR. Capability names remain
+case-sensitive; language identifiers and tags are ASCII case-insensitive.
 
 ## Development
 

@@ -30,6 +30,10 @@ source files. They apply throughout this repository.
   Preserve strict CRLF, NUL, ASCII, case, comparison, implicit-keep, and
   capability behavior unless an intentional limitation is documented here
   and in the README.
+- Keep CRLF-only parsing as the default. The opt-in `tolerateBareNewlines`
+  mode additionally recognizes LF and U+2028 LINE SEPARATOR everywhere CRLF
+  is legal, normalizes them to CRLF inside string values, and continues to
+  reject bare CR and U+2029 PARAGRAPH SEPARATOR.
 - The intentional text limitation is UTF-8-only source and IR strings. Reject
   an `encoded-character` result that is not valid UTF-8 rather than replacing
   or silently changing octets.

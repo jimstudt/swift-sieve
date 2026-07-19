@@ -111,7 +111,11 @@ extension Sieve {
     }
 }
 
-internal func sourceLocation(at offset: Int, in bytes: Span<UInt8>) -> Sieve.SourceLocation {
+internal func sourceLocation(
+    at offset: Int,
+    in bytes: Span<UInt8>,
+    newlineMode: Sieve.NewlineMode = .strict
+) -> Sieve.SourceLocation {
     var line = 1
     var column = 1
     var index = 0
@@ -122,6 +126,16 @@ internal func sourceLocation(at offset: Int, in bytes: Span<UInt8>) -> Sieve.Sou
             line += 1
             column = 1
             index += 2
+        } else if newlineMode == .tolerateBareNewlines, bytes[index] == 0x0A {
+            line += 1
+            column = 1
+            index += 1
+        } else if newlineMode == .tolerateBareNewlines,
+                  index + 2 < end,
+                  isUnicodeLineSeparator(at: index, bytes: bytes) {
+            line += 1
+            column = 1
+            index += 3
         } else {
             column += 1
             index += 1

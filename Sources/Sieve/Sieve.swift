@@ -10,16 +10,46 @@ public enum Sieve: Sendable {
     /// - Returns: An opaque program that can be evaluated repeatedly.
     /// - Throws: A ``CompileError`` describing the first invalid construct.
     public static func compile(_ source: String) throws(CompileError) -> Program {
+        try compile(source, newlineMode: .strict)
+    }
+
+    /// Compiles a Sieve script using the selected newline policy.
+    ///
+    /// In ``NewlineMode/tolerateBareNewlines`` mode, LF and U+2028 LINE
+    /// SEPARATOR are accepted wherever RFC 5228 requires CRLF. Line endings
+    /// inside string values are normalized to CRLF.
+    ///
+    /// - Parameters:
+    ///   - source: The complete UTF-8 Sieve script to compile.
+    ///   - newlineMode: The policy used to recognize source line endings.
+    /// - Returns: An opaque program that can be evaluated repeatedly.
+    /// - Throws: A ``CompileError`` describing the first invalid construct.
+    public static func compile(
+        _ source: String,
+        newlineMode: NewlineMode
+    ) throws(CompileError) -> Program {
         let utf8 = source.utf8Span
         let bytes = utf8.span
-        var lexer = Lexer(returnComments: false)
+        var lexer = Lexer(returnComments: false, newlineMode: newlineMode)
         let lexemes = try lexer.lex(bytes: bytes)
-        var parser = Parser(source: source, lexemes: lexemes)
+        var parser = Parser(source: source, lexemes: lexemes, newlineMode: newlineMode)
         return Program(commands: try parser.parseProgram())
     }
 }
 
 extension Sieve {
+    /// The policy used to recognize source line endings during compilation.
+    public enum NewlineMode: Equatable, Hashable, Sendable {
+        /// Accept only the CRLF line endings required by RFC 5228.
+        case strict
+
+        /// Also accept bare LF and U+2028 LINE SEPARATOR as line endings.
+        ///
+        /// Accepted non-CRLF line endings inside strings are normalized to
+        /// CRLF in the compiled representation. A bare CR remains invalid.
+        case tolerateBareNewlines
+    }
+
     /// An opaque, immutable compiled Sieve program.
     public struct Program: Sendable {
         internal let commands: [Command]

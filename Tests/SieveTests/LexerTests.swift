@@ -65,3 +65,46 @@ func lexicalLocation() {
         #expect(error.location == .init(utf8Offset: 12, line: 2, column: 6))
     }
 }
+
+@Test(
+    "[Implementation] Tolerant mode accepts LF and Unicode line separators",
+    arguments: ["\n", "\u{2028}"]
+)
+func tolerantLineEndings(separator: String) throws {
+    let source = "# comment\(separator)if true {\(separator)keep;\(separator)}"
+    let program = try Sieve.compile(source, newlineMode: .tolerateBareNewlines)
+    #expect(try program.execute(message: TestMessage()) == [.keep])
+}
+
+@Test(
+    "[Implementation] Tolerant line endings in strings normalize to CRLF",
+    arguments: ["\n", "\u{2028}"]
+)
+func tolerantStringsNormalizeLineEndings(separator: String) throws {
+    let quotedSource = "require \"fileinto\";\(separator)fileinto \"a\(separator)b\";"
+    let quoted = try Sieve.compile(quotedSource, newlineMode: .tolerateBareNewlines)
+    #expect(try quoted.execute(message: TestMessage()) == [.fileInto(mailbox: "a\r\nb")])
+
+    let multilineSource = "require \"fileinto\";\(separator)fileinto text:\(separator)line\(separator).\(separator);"
+    let multiline = try Sieve.compile(multilineSource, newlineMode: .tolerateBareNewlines)
+    #expect(try multiline.execute(message: TestMessage()) == [.fileInto(mailbox: "line\r\n")])
+}
+
+@Test("[Implementation] Tolerant mode still rejects bare CR and paragraph separator")
+func tolerantModeRejectsOtherSeparators() {
+    for source in ["keep;\rdiscard;", "keep;\u{2029}discard;"] {
+        #expect(throws: Sieve.CompileError.self) {
+            try Sieve.compile(source, newlineMode: .tolerateBareNewlines)
+        }
+    }
+}
+
+@Test("[Implementation] Tolerant diagnostics count accepted Unicode line separators")
+func tolerantDiagnosticLocation() {
+    do {
+        _ = try Sieve.compile("keep;\u{2028}@", newlineMode: .tolerateBareNewlines)
+        Issue.record("expected a compile error")
+    } catch {
+        #expect(error.location == .init(utf8Offset: 8, line: 2, column: 1))
+    }
+}
