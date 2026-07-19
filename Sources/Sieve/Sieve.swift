@@ -1,6 +1,14 @@
 /// The namespace for compiling and executing Sieve scripts.
 public enum Sieve: Sendable {
     /// Compiles a Sieve script into an immutable program.
+    ///
+    /// Compilation validates the script's lexical structure, grammar,
+    /// commands, arguments, capabilities, and implementation limits. It also
+    /// validates code that execution might not reach.
+    ///
+    /// - Parameter source: The complete UTF-8 Sieve script to compile.
+    /// - Returns: An opaque program that can be evaluated repeatedly.
+    /// - Throws: A ``CompileError`` describing the first invalid construct.
     public static func compile(_ source: String) throws(CompileError) -> Program {
         let utf8 = source.utf8Span
         let bytes = utf8.span
@@ -24,6 +32,14 @@ extension Sieve {
         ///
         /// If execution throws, no partial plan is returned. RFC 5228 requires
         /// the caller to perform an implicit keep in that situation.
+        ///
+        /// - Parameters:
+        ///   - message: The semantic message data examined by the program.
+        ///   - limits: Site-policy limits for the generated action plan.
+        /// - Returns: Actions in script order, including an implicit
+        ///   ``Action/keep`` when no executed action cancels it.
+        /// - Throws: An ``ExecutionError`` if an execution limit or runtime
+        ///   semantic constraint is violated.
         public func execute<M: Message>(
             message: M,
             limits: ExecutionLimits = .default
@@ -35,22 +51,44 @@ extension Sieve {
 
     /// An action requested by a Sieve program.
     public enum Action: Equatable, Hashable, Sendable {
+        /// Deliver the message to the user's default mailbox.
         case keep
+
+        /// Deliver the message to a named mailbox.
+        ///
+        /// - Parameter mailbox: The UTF-8 mailbox name from the script.
         case fileInto(mailbox: String)
+
+        /// Redirect the unchanged message to another address.
+        ///
+        /// - Parameter address: The validated Sieve address from the script.
         case redirect(address: String)
+
+        /// Silently cancel delivery to the default mailbox.
         case discard
     }
 
     /// Site-policy limits applied while constructing an action plan.
     public struct ExecutionLimits: Equatable, Hashable, Sendable {
+        /// The standard policy of 100 total actions and 10 redirects.
         public static let `default` = ExecutionLimits(
             maximumActions: 100,
             maximumRedirects: 10
         )
 
+        /// The maximum number of actions in the returned plan.
         public let maximumActions: UInt
+
+        /// The maximum number of redirect actions in the returned plan.
         public let maximumRedirects: UInt
 
+        /// Creates site-policy limits for program execution.
+        ///
+        /// A value of zero rejects the corresponding action category.
+        ///
+        /// - Parameters:
+        ///   - maximumActions: The maximum total number of returned actions.
+        ///   - maximumRedirects: The maximum number of returned redirects.
         public init(maximumActions: UInt, maximumRedirects: UInt) {
             self.maximumActions = maximumActions
             self.maximumRedirects = maximumRedirects
@@ -69,22 +107,53 @@ extension Sieve {
         var size: UInt64 { get }
 
         /// All values for a header, or an empty array if it is absent.
+        ///
+        /// Implementations must compare `name` using ASCII case-insensitive
+        /// semantics and return unfolded, decoded values.
+        ///
+        /// - Parameter name: A header field name without a trailing colon.
+        /// - Returns: Every value for the named field in message order.
         func headerValues(for name: String) -> [String]
 
         /// Parsed addresses, `[]` for a known address header with no usable
         /// addresses, or `nil` if the field is not address-bearing.
+        ///
+        /// - Parameter name: A header field name without a trailing colon.
+        /// - Returns: Semantic addresses for the field, an empty array when
+        ///   none are usable, or `nil` when the field is not address-bearing.
         func addresses(inHeaderNamed name: String) -> [Address]?
 
         /// A semantic envelope address, or `nil` when the part is unavailable.
+        ///
+        /// Implementations must compare `part` using ASCII case-insensitive
+        /// semantics. RFC 5228 defines the `from` and `to` parts.
+        ///
+        /// - Parameter part: The requested envelope-part name.
+        /// - Returns: The address for that part, the null reverse-path, or
+        ///   `nil` when the part is unavailable.
         func envelopeAddress(for part: String) -> EnvelopeAddress?
     }
 
     /// A parsed email address used by address and envelope tests.
     public struct Address: Equatable, Hashable, Sendable, Codable {
+        /// The complete `addr-spec`, without a phrase, comments, or route.
         public let value: String
+
+        /// The local part to the left of the address's `@` separator.
         public let localPart: String
+
+        /// The domain part to the right of the address's `@` separator.
         public let domain: String
 
+        /// Creates a semantic address for Sieve comparisons.
+        ///
+        /// The initializer trusts that the components describe the same
+        /// parsed address; it does not parse or validate them.
+        ///
+        /// - Parameters:
+        ///   - value: The complete phrase-free and route-free `addr-spec`.
+        ///   - localPart: The address's local part.
+        ///   - domain: The address's domain part.
         public init(value: String, localPart: String, domain: String) {
             self.value = value
             self.localPart = localPart
@@ -94,12 +163,31 @@ extension Sieve {
 
     /// An SMTP-like envelope address.
     public enum EnvelopeAddress: Equatable, Hashable, Sendable {
+        /// A non-null envelope address.
+        ///
+        /// - Parameter address: The parsed envelope address.
         case address(Address)
+
+        /// The empty SMTP reverse-path (`<>`).
         case nullReversePath
     }
 }
 
 extension Sieve.Message {
+    /// Indicates by default that a header is not address-bearing.
+    ///
+    /// Conforming types override this method when they provide semantic
+    /// address data.
+    ///
+    /// - Parameter name: A header field name without a trailing colon.
+    /// - Returns: Always `nil` in the default implementation.
     public func addresses(inHeaderNamed name: String) -> [Sieve.Address]? { nil }
+
+    /// Indicates by default that envelope data is unavailable.
+    ///
+    /// Conforming types override this method when they provide envelope data.
+    ///
+    /// - Parameter part: The requested envelope-part name.
+    /// - Returns: Always `nil` in the default implementation.
     public func envelopeAddress(for part: String) -> Sieve.EnvelopeAddress? { nil }
 }
