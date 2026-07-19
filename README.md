@@ -1,0 +1,115 @@
+# Sieve
+
+`Sieve` is a dependency-free Swift implementation of the email filtering
+language defined by [RFC 5228](https://www.rfc-editor.org/rfc/rfc5228.html).
+It compiles a script once, then evaluates the opaque program against semantic
+message data to produce an atomic action plan.
+
+The current implementation covers the RFC 5228 core language and the
+`fileinto`, `envelope`, and `encoded-character` capabilities defined in that
+RFC. Extension RFCs are not implemented yet.
+
+## Requirements
+
+- Swift 6.2 or later
+- Linux, or the Apple 26-generation operating systems
+
+The compiler reads `String.utf8Span` directly. `UTF8Span` requires the newer
+Apple standard-library runtime and is not back-deployed by this package.
+
+## Installation
+
+Add this repository to a Swift package and depend on the `Sieve` product:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/jimstudt/swift-sieve.git", from: "0.1.0"),
+],
+targets: [
+    .target(name: "MailRules", dependencies: ["Sieve"]),
+]
+```
+
+## Use
+
+```swift
+import Sieve
+
+let source = #"if header :contains "Subject" "meeting" { keep; }"#
+let program = try Sieve.compile(source)
+let actions = try program.execute(message: message)
+```
+
+`Sieve.Program` is immutable and `Sendable`; its enum-and-array representation
+is intentionally private. `execute` returns `[Sieve.Action]` in script order:
+
+- `.keep`
+- `.fileInto(mailbox:)`
+- `.redirect(address:)`
+- `.discard`
+
+Exact duplicate `keep` and `fileinto` deliveries are suppressed. If no action
+cancels implicit keep, the returned plan contains `.keep`.
+
+Execution defaults to 100 total actions and 10 redirects. Pass a custom
+`Sieve.ExecutionLimits` to apply different site policy:
+
+```swift
+let actions = try program.execute(
+    message: message,
+    limits: .init(maximumActions: 25, maximumRedirects: 3)
+)
+```
+
+Evaluation is atomic. If execution throws, no partial plan is returned; the
+caller must perform the implicit keep required by RFC 5228 section 2.10.6.
+Delivery, mailbox policy, and redirect loop detection remain responsibilities
+of the caller that performs the plan.
+
+## Message contract
+
+Applications supply already-decoded, semantic message information:
+
+```swift
+struct Mail: Sieve.Message {
+    var size: UInt64
+
+    func headerValues(for name: String) -> [String] { /* ... */ }
+    func addresses(inHeaderNamed name: String) -> [Sieve.Address]? { /* ... */ }
+    func envelopeAddress(for part: String) -> Sieve.EnvelopeAddress? { /* ... */ }
+}
+```
+
+Header lookup must be ASCII case-insensitive. Header strings must already be
+unfolded and decoded into Unicode. Parsed addresses contain the addr-spec,
+local part, and domain without phrases, comments, groups, or source routes.
+Returning `nil` from `addresses` means the field is not address-bearing;
+returning `[]` means it is address-bearing but has no usable address.
+
+Raw RFC 5322 and MIME parsing is deliberately outside this package. A separate
+adapter package can provide that functionality later.
+
+## Standards notes
+
+Sieve source is accepted as a Swift `String`, and every compiled literal must
+remain valid UTF-8. RFC 5228 also permits arbitrary non-UTF-8 string octets;
+this implementation intentionally rejects an `encoded-character` expansion
+that would produce invalid UTF-8.
+
+Outside strings and comments, the compiler enforces ASCII input, rejects NUL,
+and accepts line endings only as CRLF. Capability names remain case-sensitive;
+language identifiers and tags are ASCII case-insensitive.
+
+## Development
+
+```sh
+swift build
+swift test
+```
+
+Conformance tests carry structured references to the RFC number, section, and
+exact sentence under test. See `AGENTS.md` for contribution rules.
+
+## License
+
+Sieve is available under the MIT License. See `LICENSE`.

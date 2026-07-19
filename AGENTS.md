@@ -1,0 +1,59 @@
+# Repository directives
+
+These rules capture design decisions that are not obvious from individual
+source files. They apply throughout this repository.
+
+## Architecture
+
+- Keep the public product and module named `Sieve`. Clients compile through
+  `Sieve.compile(_:)` and execute through `Sieve.Program.execute`.
+- Keep `Program` opaque, immutable, and `Sendable`. Its storage remains typed
+  internal enums, arrays, numbers, and strings; do not expose an AST or public
+  initializer.
+- Keep the production target dependency-free and Foundation-free so it builds
+  on Linux and Apple platforms.
+- Compilation remains a three-stage pipeline: borrow `String.utf8Span`, run a
+  complete lexer pass producing byte-range lexemes, then consume those lexemes
+  into the typed program. No `Span` or source slice may escape its borrow.
+- Do not materialize token strings in the lexer. Decode strings only when they
+  enter the program representation.
+- The lexer must retain its `returnComments` mode. The compiler uses `false`;
+  lexer tests exercise both modes.
+- Evaluation builds an action plan without side effects. A thrown execution
+  error returns no partial plan, and callers are responsible for RFC 5228's
+  recovery keep.
+
+## RFC behavior and extensions
+
+- Treat RFC 5228's grammar and normative requirements as the source of truth.
+  Preserve strict CRLF, NUL, ASCII, case, comparison, implicit-keep, and
+  capability behavior unless an intentional limitation is documented here
+  and in the README.
+- The intentional text limitation is UTF-8-only source and IR strings. Reject
+  an `encoded-character` result that is not valid UTF-8 rather than replacing
+  or silently changing octets.
+- `fileinto`, `envelope`, and `encoded-character` are optional capabilities and
+  must be declared with case-sensitive `require` before use.
+- When adding an extension, update its capability recognition, command/test
+  lowering, IR, evaluation, action interaction, message data, README support
+  table, and RFC-linked tests together.
+- Add new `Sieve.Message` requirements with a default unavailable
+  implementation whenever possible, preserving existing conformers.
+- This library plans actions only. Message delivery, mailbox existence,
+  redirect submission, and loop detection belong to the plan consumer.
+
+## Testing
+
+- Use Swift Testing. Every conformance test or table row must carry an
+  `RFCReference` with RFC number, section, source URL, and the exact sentence
+  being tested. Mark engineering-only tests as implementation-level instead.
+- Organize conformance tests by RFC section as the suite grows. Update the RFC
+  coverage catalog with `tested`, `deferred`, or `notApplicable` status rather
+  than silently skipping statements.
+- Test messages should use the test-only JSON schema: octet size; case-folded
+  header records with value arrays and optional semantic addresses; and tagged
+  envelope values distinguishing an address from the null reverse-path.
+- Every bug fix needs a focused regression test and an RFC reference when the
+  behavior is normative.
+- Run `swift test` and `swift build` before handing off changes. Preserve both
+  macOS 26 and Linux compatibility.

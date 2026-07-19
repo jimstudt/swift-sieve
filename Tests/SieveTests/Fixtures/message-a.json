@@ -1,0 +1,49 @@
+{
+  "size": 548,
+  "headers": {
+    "Date": {
+      "values": ["Tue, 1 Apr 1997 09:06:31 -0800 (PST)"]
+    },
+    "From": {
+      "values": ["coyote@desert.example.org"],
+      "addresses": [
+        {
+          "value": "coyote@desert.example.org",
+          "localPart": "coyote",
+          "domain": "desert.example.org"
+        }
+      ]
+    },
+    "To": {
+      "values": ["roadrunner@acme.example.com"],
+      "addresses": [
+        {
+          "value": "roadrunner@acme.example.com",
+          "localPart": "roadrunner",
+          "domain": "acme.example.com"
+        }
+      ]
+    },
+    "Subject": {
+      "values": ["I have a present for you"]
+    }
+  },
+  "envelope": {
+    "from": {
+      "kind": "address",
+      "address": {
+        "value": "coyote@desert.example.org",
+        "localPart": "coyote",
+        "domain": "desert.example.org"
+      }
+    },
+    "to": {
+      "kind": "address",
+      "address": {
+        "value": "roadrunner@acme.example.com",
+        "localPart": "roadrunner",
+        "domain": "acme.example.com"
+      }
+    }
+  }
+}
