@@ -40,6 +40,19 @@ let program = try Sieve.compile(source)
 let actions = try program.execute(message: message)
 ```
 
+For diagnostics, an opaque program can be rendered as canonical source-like
+text:
+
+```swift
+print(program.dump())
+```
+
+The dump is intended for inspection rather than recompilation. Its leading
+comments describe source details discarded during compilation, including
+comments, `require` declarations, original casing, numeric quantifiers, and
+literal spelling. It also reports optional capabilities that can be inferred
+from the lowered program.
+
 Compilation is RFC-strict by default and accepts only CRLF line endings. To
 read scripts rewritten by software that emits LF or U+2028 LINE SEPARATOR,
 select the tolerant mode:

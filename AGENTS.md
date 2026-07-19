@@ -22,6 +22,9 @@ source files. They apply throughout this repository.
 - Evaluation builds an action plan without side effects. A thrown execution
   error returns no partial plan, and callers are responsible for RFC 5228's
   recovery keep.
+- Treat `Program.dump()` as a deterministic diagnostic rendering, not a
+  round-trip serialization format. Explain discarded source information in
+  emitted comments rather than retaining the original script in `Program`.
 - Make DocC-style comments on every public API element.
 
 ## RFC behavior and extensions
