@@ -109,6 +109,10 @@ private struct ProgramDumper {
             "exists \(renderStringList(headers))"
         case .size(let comparison, let limit):
             "size \(comparison == .over ? ":over" : ":under") \(limit)"
+        case .spam(let options, let key):
+            "spamtest \(renderOptions(options, includeAddressPart: false)) \(renderString(key))"
+        case .virus(let options, let key):
+            "virustest \(renderOptions(options, includeAddressPart: false)) \(renderString(key))"
         case .header(let options, let headers, let keys):
             "header \(renderOptions(options, includeAddressPart: false)) "
                 + "\(renderStringList(headers)) \(renderStringList(keys))"
@@ -144,7 +148,8 @@ private struct ProgramDumper {
             matchType = ":count \(renderString(render(relationalOperator)))"
         }
 
-        var rendered = ":comparator \(renderString(comparator)) \(matchType)"
+        var rendered = options.percent ? ":percent " : ""
+        rendered += ":comparator \(renderString(comparator)) \(matchType)"
         if includeAddressPart {
             switch options.addressPart {
             case .all: rendered += " :all"
@@ -226,6 +231,17 @@ private struct ProgramDumper {
             capabilities.insert("envelope")
             inspect(options, capabilities: &capabilities)
         case .address(let options, _, _), .header(let options, _, _):
+            inspect(options, capabilities: &capabilities)
+        case .spam(let options, _):
+            if options.percent {
+                capabilities.remove("spamtest")
+                capabilities.insert("spamtestplus")
+            } else if !capabilities.contains("spamtestplus") {
+                capabilities.insert("spamtest")
+            }
+            inspect(options, capabilities: &capabilities)
+        case .virus(let options, _):
+            capabilities.insert("virustest")
             inspect(options, capabilities: &capabilities)
         case .allOf(let tests), .anyOf(let tests):
             for test in tests { inspect(test, capabilities: &capabilities) }

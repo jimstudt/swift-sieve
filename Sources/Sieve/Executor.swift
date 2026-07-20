@@ -30,9 +30,11 @@ internal struct Executor<M: Sieve.Message> {
                 try executeAction(action, at: command.location)
             case .conditional(let branches, let otherwise):
                 var selected: [Command]?
-                for branch in branches where evaluate(branch.test) {
-                    selected = branch.commands
-                    break
+                for branch in branches {
+                    if try evaluate(branch.test) {
+                        selected = branch.commands
+                        break
+                    }
                 }
                 if selected == nil { selected = otherwise }
                 if let selected, try executeCommands(selected) { return true }
@@ -106,22 +108,28 @@ internal struct Executor<M: Sieve.Message> {
         actions.append(action)
     }
 
-    private func evaluate(_ expression: TestExpression) -> Bool {
+    private func evaluate(_ expression: TestExpression) throws(Sieve.ExecutionError) -> Bool {
         switch expression.kind {
         case .true:
             return true
         case .false:
             return false
         case .not(let child):
-            return !evaluate(child)
+            return try !evaluate(child)
         case .allOf(let tests):
-            return tests.allSatisfy(evaluate)
+            for test in tests where try !evaluate(test) { return false }
+            return true
         case .anyOf(let tests):
-            return tests.contains(where: evaluate)
+            for test in tests where try evaluate(test) { return true }
+            return false
         case .exists(let names):
             return names.allSatisfy { isValidHeaderName($0) && !message.headerValues(for: $0).isEmpty }
         case .size(let comparison, let limit):
             return comparison == .over ? message.size > limit : message.size < limit
+        case .spam(let options, let key):
+            return try evaluateSpam(options: options, key: key, at: expression.location)
+        case .virus(let options, let key):
+            return try evaluateVirus(options: options, key: key, at: expression.location)
         case .header(let options, let headers, let keys):
             if case .count = options.matchType {
                 let count = headers.reduce(into: 0) { count, header in
@@ -174,6 +182,74 @@ internal struct Executor<M: Sieve.Message> {
                 return keys.contains { matches(value, key: $0, options: options) }
             }
         }
+    }
+
+    private func evaluateSpam(
+        options: MatchOptions,
+        key: String,
+        at location: Sieve.SourceLocation
+    ) throws(Sieve.ExecutionError) -> Bool {
+        let spamScore = message.spamScore
+        guard spamScore <= 10 else {
+            throw error("message spam score must be in the range 0...10", category: .semantic, at: location)
+        }
+        var normalized = spamScore
+        if options.percent {
+            let spamPercentage = message.spamPercentage
+            guard spamPercentage <= 100 else {
+                throw error(
+                    "message spam percentage must be in the range 0...100",
+                    category: .semantic,
+                    at: location
+                )
+            }
+            guard spamScore != 0 || spamPercentage == 0 else {
+                throw error(
+                    "a nonzero spam percentage requires a tested spam score",
+                    category: .semantic,
+                    at: location
+                )
+            }
+            normalized = spamPercentage
+        }
+
+        return statusMatches(
+            normalized: String(normalized),
+            wasTested: spamScore != 0,
+            key: key,
+            options: options
+        )
+    }
+
+    private func evaluateVirus(
+        options: MatchOptions,
+        key: String,
+        at location: Sieve.SourceLocation
+    ) throws(Sieve.ExecutionError) -> Bool {
+        let virusScore = message.virusScore
+        guard virusScore <= 5 else {
+            throw error("message virus score must be in the range 0...5", category: .semantic, at: location)
+        }
+        return statusMatches(
+            normalized: String(virusScore),
+            wasTested: virusScore != 0,
+            key: key,
+            options: options
+        )
+    }
+
+    private func statusMatches(
+        normalized: String,
+        wasTested: Bool,
+        key: String,
+        options: MatchOptions
+    ) -> Bool {
+        let value = if case .count = options.matchType {
+            wasTested ? "1" : "0"
+        } else {
+            normalized
+        }
+        return matches(value, key: key, options: options)
     }
 
     private func countMatches(_ count: Int, keys: [String], options: MatchOptions) -> Bool {

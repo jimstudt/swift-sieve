@@ -37,7 +37,9 @@ internal struct TestExpression: Sendable {
         case header(options: MatchOptions, headers: [String], keys: [String])
         case not(TestExpression)
         case size(comparison: SizeComparison, limit: UInt64)
+        case spam(options: MatchOptions, key: String)
         case `true`
+        case virus(options: MatchOptions, key: String)
     }
 }
 
@@ -45,6 +47,7 @@ internal struct MatchOptions: Sendable {
     var comparator: Comparator = .asciiCasemap
     var matchType: MatchType = .is
     var addressPart: AddressPart = .all
+    var percent = false
 }
 
 internal enum Comparator: Equatable, Sendable {

@@ -87,3 +87,25 @@ func programDumpRelationalMatches() throws {
         "header :comparator \"i;octet\" :value \"lt\" \"X-Priority\" \"3\""
     ))
 }
+
+@Test("[Implementation] Program dump renders RFC 5235 status tests")
+func programDumpStatusTests() throws {
+    let program = try Sieve.compile(
+        "require [\"spamtestplus\", \"virustest\", \"relational\", \"comparator-i;ascii-numeric\"]; "
+            + "if spamtest :is \"0\" { keep; } "
+            + "elsif spamtest :percent :value \"ge\" :comparator \"i;ascii-numeric\" \"75\" { discard; } "
+            + "elsif virustest :count \"eq\" :comparator \"i;ascii-numeric\" \"0\" { keep; }"
+    )
+    let dump = program.dump()
+
+    #expect(dump.contains(
+        "# Inferred optional capability use: comparator-i;ascii-numeric, relational, spamtestplus, virustest.\r\n"
+    ))
+    #expect(!dump.contains("relational, spamtest, spamtestplus"))
+    #expect(dump.contains(
+        "spamtest :percent :comparator \"i;ascii-numeric\" :value \"ge\" \"75\""
+    ))
+    #expect(dump.contains(
+        "virustest :comparator \"i;ascii-numeric\" :count \"eq\" \"0\""
+    ))
+}

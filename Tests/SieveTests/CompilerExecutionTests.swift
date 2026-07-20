@@ -153,6 +153,9 @@ func jsonMessageFixture() throws {
     let message = try JSONDecoder().decode(JSONMessage.self, from: Data(contentsOf: url))
     #expect(message.headerValues(for: "FROM") == ["coyote@desert.example.org"])
     #expect(message.addresses(inHeaderNamed: "from")?.first?.domain == "desert.example.org")
+    #expect(message.spamScore == 0)
+    #expect(message.spamPercentage == 0)
+    #expect(message.virusScore == 0)
 
     let program = try Sieve.compile("if header :contains \"from\" \"coyote\" { discard; }")
     #expect(try program.execute(message: message) == [.discard])

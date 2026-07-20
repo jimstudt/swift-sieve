@@ -36,6 +36,9 @@ internal struct Parser {
             "reject",
             "ereject",
             "relational",
+            "spamtest",
+            "spamtestplus",
+            "virustest",
             "comparator-i;octet",
             "comparator-i;ascii-casemap",
             "comparator-i;ascii-numeric",
@@ -199,6 +202,24 @@ internal struct Parser {
                 throw error(.semantic, "size requires exactly one of :over or :under", at: tag.range.lowerBound)
             }
             kind = .size(comparison: comparison, limit: try parseNumber())
+        case "spamtest":
+            let options = try parseMatchOptions(allowAddressPart: false, allowPercent: true)
+            if options.percent {
+                try requireCapability("spamtestplus", at: token.range.lowerBound)
+            } else if !capabilities.contains("spamtest") && !capabilities.contains("spamtestplus") {
+                throw error(
+                    .capability,
+                    "spamtest or spamtestplus must be enabled by require",
+                    at: token.range.lowerBound
+                )
+            }
+            kind = .spam(options: options, key: try parseSingleString())
+        case "virustest":
+            try requireCapability("virustest", at: token.range.lowerBound)
+            kind = .virus(
+                options: try parseMatchOptions(allowAddressPart: false),
+                key: try parseSingleString()
+            )
         case "header":
             let options = try parseMatchOptions(allowAddressPart: false)
             kind = .header(
@@ -245,7 +266,8 @@ internal struct Parser {
     }
 
     private mutating func parseMatchOptions(
-        allowAddressPart: Bool
+        allowAddressPart: Bool,
+        allowPercent: Bool = false
     ) throws(Sieve.CompileError) -> MatchOptions {
         var result = MatchOptions()
         var sawComparator = false
@@ -305,6 +327,11 @@ internal struct Parser {
                 result.matchType = normalizedText(of: tag) == ":value"
                     ? .value(relationalOperator)
                     : .count(relationalOperator)
+            case ":percent" where allowPercent:
+                guard !result.percent else {
+                    throw error(.semantic, ":percent may only appear once", at: tag.range.lowerBound)
+                }
+                result.percent = true
             case ":all" where allowAddressPart,
                  ":localpart" where allowAddressPart,
                  ":domain" where allowAddressPart:

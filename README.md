@@ -11,6 +11,7 @@ The current implementation supports:
 | --- | --- |
 | [RFC 5228](https://www.rfc-editor.org/rfc/rfc5228.html) | Core language, `fileinto`, `envelope`, and `encoded-character` |
 | [RFC 5231](https://www.rfc-editor.org/rfc/rfc5231.html) | `relational` with `:value` and `:count` |
+| [RFC 5235](https://www.rfc-editor.org/rfc/rfc5235.html) | `spamtest`, `spamtestplus`, and `virustest` |
 | [RFC 5429](https://www.rfc-editor.org/rfc/rfc5429.html) | `reject` and `ereject` |
 
 ## Requirements
@@ -109,6 +110,11 @@ Applications supply already-decoded, semantic message information:
 struct Mail: Sieve.Message {
     var size: UInt64
 
+    // RFC 5235 normalized results. All three default to zero.
+    var spamScore: UInt8       // 0...10
+    var spamPercentage: UInt8  // 0...100
+    var virusScore: UInt8      // 0...5
+
     // Return true only when the current execution environment can reject the
     // message at the protocol level. The protocol's default is false.
     var supportsProtocolLevelRejection: Bool
@@ -148,6 +154,17 @@ arbitrary-length unsigned decimal prefixes. Values that do not begin with a
 digit compare as positive infinity. `:count` is restricted to this numeric
 comparator and aggregates header instances, semantic addresses, or envelope
 addresses as RFC 5231 specifies.
+
+RFC 5235 status tests consume normalized values supplied by `Sieve.Message`;
+the library does not inspect headers or run spam or virus scanners.
+`spamtestplus` is a capability upgrade rather than a separate test command:
+scripts still use `spamtest`, with `spamtestplus` enabling `:percent`.
+`spamScore == 0` and `virusScore == 0` mean not tested or unknown. A base spam
+score greater than zero records that testing occurred, allowing
+`spamPercentage == 0` to mean tested and clear. Values outside the documented
+ranges cause an atomic execution error. Message adapters are responsible for
+ensuring that scores come from trusted scanners rather than spoofable message
+content.
 
 `reject` and `ereject` are separately gated capabilities. Executing `ereject`
 requires `Message.supportsProtocolLevelRejection` to be `true`; otherwise

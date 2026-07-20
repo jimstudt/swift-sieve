@@ -92,19 +92,42 @@ enum RFC4790Coverage {
     ]
 }
 
+enum RFC5235Coverage {
+    static let entries: [RFCReference] = [
+        .init("1", "In order to do numeric comparisons against the returned strings, server implementations MUST also support the Sieve relational [RFC5231] extension, in addition to the extensions described here.", rfc: 5235),
+        .init("3.1", "The normalized result string is considered to be the value on the left-hand side of the test, and the comparison values given in the test command are considered to be on the right-hand side.", rfc: 5235),
+        .init("3.1", "If the underlying spam or virus test was done, the \":count\" of the normalized result will return the numeric value \"1\", whilst if the test was not done, or the Sieve implementation could not determine if a test was done or not done, the \":count\" value will be \"0\" (zero).", rfc: 5235),
+        .init("3.2", "Sieve implementations that implement the \"spamtest\" test use an identifier of either \"spamtest\" or \"spamtestplus\" for use with the capability mechanism.", rfc: 5235),
+        .init("3.2", "If the \":percent\" argument is used with any spamtest test, then the \"spamtestplus\" capability identifier MUST be present.", rfc: 5235),
+        .init("3.2", "The \"spamtest\" test evaluates to true if the normalized spamtest result matches the value.", rfc: 5235),
+        .init("3.2.1", "When the \":percent\" argument is not present in the \"spamtest\" test, the normalized result string provided for the left-hand side of the test starts with a numeric value in the range \"0\" (zero) through \"10\", with meanings summarized below:", rfc: 5235),
+        .init("3.2.2", "When the \":percent\" argument is present in the \"spamtest\" test, the normalized result string provided for the left-hand side of the test starts with a numeric value in the range \"0\" (zero) through \"100\", with meanings summarized below:", rfc: 5235),
+        .init("3.3", "Sieve implementations that implement the \"virustest\" test have an identifier of \"virustest\" for use with the capability mechanism.", rfc: 5235),
+        .init("3.3", "The \"virustest\" test evaluates to true if the normalized result string matches the value.", rfc: 5235),
+        .init("3.3", "If the message has not been categorized by any virus checking tools, then the virustest result is \"0\".", rfc: 5235),
+        .init("4", "Sieve implementations SHOULD ensure that \"spamtest\" and \"virustest\" tests only report spam and virus test results for messages that actually have gone through a legitimate spam or virus check process.", rfc: 5235, status: .notApplicable),
+    ]
+}
+
 struct TestMessage: Sieve.Message {
     var size: UInt64
     var headers: [String: [String]]
     var headerAddresses: [String: [Sieve.Address]]
     var envelope: [String: Sieve.EnvelopeAddress]
     var supportsProtocolLevelRejection: Bool
+    var spamScore: UInt8
+    var spamPercentage: UInt8
+    var virusScore: UInt8
 
     init(
         size: UInt64 = 0,
         headers: [String: [String]] = [:],
         headerAddresses: [String: [Sieve.Address]] = [:],
         envelope: [String: Sieve.EnvelopeAddress] = [:],
-        supportsProtocolLevelRejection: Bool = false
+        supportsProtocolLevelRejection: Bool = false,
+        spamScore: UInt8 = 0,
+        spamPercentage: UInt8 = 0,
+        virusScore: UInt8 = 0
     ) {
         self.size = size
         self.headers = Dictionary(uniqueKeysWithValues: headers.map { (asciiKey($0.key), $0.value) })
@@ -113,6 +136,9 @@ struct TestMessage: Sieve.Message {
         )
         self.envelope = Dictionary(uniqueKeysWithValues: envelope.map { (asciiKey($0.key), $0.value) })
         self.supportsProtocolLevelRejection = supportsProtocolLevelRejection
+        self.spamScore = spamScore
+        self.spamPercentage = spamPercentage
+        self.virusScore = virusScore
     }
 
     func headerValues(for name: String) -> [String] {
@@ -141,12 +167,18 @@ struct JSONMessage: Sieve.Message, Decodable {
     }
 
     let size: UInt64
+    let spamScore: UInt8
+    let spamPercentage: UInt8
+    let virusScore: UInt8
     private let headers: [String: Header]
     private let envelope: [String: EnvelopeValue]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         size = try container.decode(UInt64.self, forKey: .size)
+        spamScore = try container.decodeIfPresent(UInt8.self, forKey: .spamScore) ?? 0
+        spamPercentage = try container.decodeIfPresent(UInt8.self, forKey: .spamPercentage) ?? 0
+        virusScore = try container.decodeIfPresent(UInt8.self, forKey: .virusScore) ?? 0
         let decodedHeaders = try container.decode([String: Header].self, forKey: .headers)
         headers = Dictionary(uniqueKeysWithValues: decodedHeaders.map { (asciiKey($0.key), $0.value) })
         let decodedEnvelope = try container.decode([String: EnvelopeValue].self, forKey: .envelope)
@@ -172,7 +204,7 @@ struct JSONMessage: Sieve.Message, Decodable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case size, headers, envelope
+        case size, spamScore, spamPercentage, virusScore, headers, envelope
     }
 }
 

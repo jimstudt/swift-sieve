@@ -145,7 +145,7 @@ extension Sieve {
 }
 
 extension Sieve {
-    /// The semantic message data required by RFC 5228.
+    /// The semantic message data required by the supported Sieve capabilities.
     ///
     /// Implementations perform ASCII-case-insensitive header lookup and
     /// return unfolded, charset-decoded header values. Address results omit
@@ -188,6 +188,31 @@ extension Sieve {
         /// `false`, preserving existing conformers while making the extension
         /// unavailable until they explicitly opt in.
         var supportsProtocolLevelRejection: Bool { get }
+
+        /// The normalized RFC 5235 spam score from `0` through `10`.
+        ///
+        /// Zero means the message was not tested or its test status is
+        /// unknown. One means tested and clear; values two through nine
+        /// represent increasing spam likelihood; ten means definitely spam.
+        /// The default implementation returns zero.
+        var spamScore: UInt8 { get }
+
+        /// The normalized RFC 5235 spam percentage from `0` through `100`.
+        ///
+        /// Supply this value when supporting `spamtestplus`. Whether a test
+        /// occurred is determined from ``spamScore``, allowing a tested and
+        /// clear message to have a percentage of zero. Values one through 99
+        /// represent increasing spam likelihood, and 100 means definitely
+        /// spam. The default implementation returns zero.
+        var spamPercentage: UInt8 { get }
+
+        /// The normalized RFC 5235 virus score from `0` through `5`.
+        ///
+        /// Zero means the message was not tested or its test status is
+        /// unknown. One means clear; two means detected and replaced; three
+        /// means detected and cured; four means possibly infected; and five
+        /// means definitely infected. The default implementation returns zero.
+        var virusScore: UInt8 { get }
     }
 
     /// A parsed email address used by address and envelope tests.
@@ -230,6 +255,15 @@ extension Sieve {
 }
 
 extension Sieve.Message {
+    /// Indicates by default that no spam test result is available.
+    public var spamScore: UInt8 { 0 }
+
+    /// Indicates by default that no percentage spam result is available.
+    public var spamPercentage: UInt8 { 0 }
+
+    /// Indicates by default that no virus test result is available.
+    public var virusScore: UInt8 { 0 }
+
     /// Indicates by default that protocol-level rejection is unavailable.
     ///
     /// Conforming types override this property only when their action

@@ -40,9 +40,10 @@ source files. They apply throughout this repository.
 - The intentional text limitation is UTF-8-only source and IR strings. Reject
   an `encoded-character` result that is not valid UTF-8 rather than replacing
   or silently changing octets.
-- `fileinto`, `envelope`, `encoded-character`, `relational`, `reject`, and
-  `ereject` are optional capabilities and must be declared with case-sensitive
-  `require` before use. `reject` and `ereject` are independent capabilities.
+- `fileinto`, `envelope`, `encoded-character`, `relational`, `spamtest`,
+  `spamtestplus`, `virustest`, `reject`, and `ereject` are optional
+  capabilities and must be declared with case-sensitive `require` before use.
+  `reject` and `ereject` are independent capabilities.
 - Keep comparator support deliberately limited to `i;octet`,
   `i;ascii-casemap`, and `i;ascii-numeric`. The first two are mandatory base
   comparators and need no `require`; numeric use requires the case-sensitive
@@ -53,6 +54,17 @@ source files. They apply throughout this repository.
 - Restrict relational `:count` to `i;ascii-numeric`. Count header instances,
   semantic mailbox addresses, and non-null envelope addresses across every
   named field or part; a null reverse-path contributes zero.
+- Treat `spamtestplus` as the capability that enables `:percent` on the
+  `spamtest` test, not as a separate test command. Either spam capability may
+  enable a non-percentage `spamtest`; prefer only `spamtestplus` when dumping a
+  program that uses both forms.
+- Normalize RFC 5235 through `Message.spamScore` (0...10), `spamPercentage`
+  (0...100), and `virusScore` (0...5), all defaulting to zero. Use the base
+  spam score to distinguish tested-clear percentage zero from not tested.
+  Invalid or inconsistent scores cause an atomic semantic execution error.
+- Trust only semantic scores from the message adapter. Extracting scanner
+  results from authenticated headers or invoking scanners is outside the core
+  library and must not be inferred from ordinary message content.
 - Default `Sieve.Message.supportsProtocolLevelRejection` to `false`. Executing
   `ereject` without that environment support is an atomic execution error;
   never silently upgrade `reject` to `ereject`.
