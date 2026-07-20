@@ -5,9 +5,12 @@ language defined by [RFC 5228](https://www.rfc-editor.org/rfc/rfc5228.html).
 It compiles a script once, then evaluates the opaque program against semantic
 message data to produce an atomic action plan.
 
-The current implementation covers the RFC 5228 core language and the
-`fileinto`, `envelope`, and `encoded-character` capabilities defined in that
-RFC. Extension RFCs are not implemented yet.
+The current implementation supports:
+
+| Standard | Capabilities |
+| --- | --- |
+| [RFC 5228](https://www.rfc-editor.org/rfc/rfc5228.html) | Core language, `fileinto`, `envelope`, and `encoded-character` |
+| [RFC 5429](https://www.rfc-editor.org/rfc/rfc5429.html) | `reject` and `ereject` |
 
 ## Requirements
 
@@ -75,6 +78,8 @@ is intentionally private. `execute` returns `[Sieve.Action]` in script order:
 - `.fileInto(mailbox:)`
 - `.redirect(address:)`
 - `.discard`
+- `.reject(reason:)`
+- `.ereject(reason:)`
 
 Exact duplicate `keep` and `fileinto` deliveries are suppressed. If no action
 cancels implicit keep, the returned plan contains `.keep`.
@@ -91,8 +96,9 @@ let actions = try program.execute(
 
 Evaluation is atomic. If execution throws, no partial plan is returned; the
 caller must perform the implicit keep required by RFC 5228 section 2.10.6.
-Delivery, mailbox policy, and redirect loop detection remain responsibilities
-of the caller that performs the plan.
+Delivery, mailbox policy, redirect loop detection, SMTP/LMTP refusal, and
+generation of rejection notifications remain responsibilities of the caller
+that performs the plan.
 
 ## Message contract
 
@@ -101,6 +107,10 @@ Applications supply already-decoded, semantic message information:
 ```swift
 struct Mail: Sieve.Message {
     var size: UInt64
+
+    // Return true only when the current execution environment can reject the
+    // message at the protocol level. The protocol's default is false.
+    var supportsProtocolLevelRejection: Bool
 
     func headerValues(for name: String) -> [String] { /* ... */ }
     func addresses(inHeaderNamed name: String) -> [Sieve.Address]? { /* ... */ }
@@ -128,6 +138,14 @@ Outside strings and comments, the compiler enforces ASCII input and rejects
 NUL. Strict mode accepts line endings only as CRLF; the opt-in tolerant mode
 also accepts LF and U+2028 LINE SEPARATOR. Capability names remain
 case-sensitive; language identifiers and tags are ASCII case-insensitive.
+
+`reject` and `ereject` are separately gated capabilities. Executing `ereject`
+requires `Message.supportsProtocolLevelRejection` to be `true`; otherwise
+execution throws atomically. A `reject` action is never silently upgraded to
+`ereject`. The action-plan consumer is responsible for RFC 5429's transport,
+DSN/MDN, enhanced-status-code, and UTF-8 response handling. This package allows
+a rejection action and delivery action to coexist in a plan so a site can
+apply an archival policy, although RFC 5429 does not recommend that combination.
 
 ## Development
 

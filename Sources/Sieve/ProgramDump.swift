@@ -86,6 +86,10 @@ private struct ProgramDumper {
             "redirect \(renderString(address))"
         case .discard:
             "discard"
+        case .reject(let reason):
+            "reject \(renderString(reason))"
+        case .ereject(let reason):
+            "ereject \(renderString(reason))"
         }
     }
 
@@ -184,6 +188,10 @@ private struct ProgramDumper {
                 break
             case .action(.fileInto):
                 capabilities.insert("fileinto")
+            case .action(.reject):
+                capabilities.insert("reject")
+            case .action(.ereject):
+                capabilities.insert("ereject")
             case .action:
                 break
             case .conditional(let branches, let otherwise):

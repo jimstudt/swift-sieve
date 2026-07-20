@@ -19,6 +19,8 @@ internal enum ActionCommand: Sendable {
     case fileInto(String)
     case redirect(String)
     case discard
+    case reject(String)
+    case ereject(String)
 }
 
 internal struct TestExpression: Sendable {

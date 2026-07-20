@@ -55,3 +55,15 @@ func programDumpStringRendering() throws {
 
     #expect(program.dump().contains(#"fileinto "A\\B\"C${unicode:0000}${unicode:2028}";"#))
 }
+
+@Test("[Implementation] Program dump renders RFC 5429 refusal actions")
+func programDumpRejectionActions() throws {
+    let program = try Sieve.compile(
+        "require [\"reject\", \"ereject\"]; if true { reject \"No\"; } else { ereject \"Never\"; }"
+    )
+    let dump = program.dump()
+
+    #expect(dump.contains("# Inferred optional capability use: ereject, reject.\r\n"))
+    #expect(dump.contains("    reject \"No\";\r\n"))
+    #expect(dump.contains("    ereject \"Never\";\r\n"))
+}

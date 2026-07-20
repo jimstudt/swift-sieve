@@ -18,20 +18,22 @@ struct RFCReference: Sendable {
     init(
         _ section: String,
         _ sentence: String,
+        rfc: Int = 5228,
         status: Status = .tested
     ) {
-        self.rfc = 5228
+        self.rfc = rfc
         self.section = section
         self.sentence = sentence
-        self.url = "https://www.rfc-editor.org/rfc/rfc5228.html#section-\(section)"
+        self.url = "https://www.rfc-editor.org/rfc/rfc\(rfc).html#section-\(section)"
         self.status = status
     }
 }
 
 func cites(_ reference: RFCReference) {
-    #expect(reference.rfc == 5228)
+    #expect(reference.rfc > 0)
     #expect(!reference.section.isEmpty)
     #expect(!reference.sentence.isEmpty)
+    #expect(reference.url.contains("rfc\(reference.rfc).html"))
 }
 
 enum RFC5228Coverage {
@@ -52,17 +54,32 @@ enum RFC5228Coverage {
     ]
 }
 
+enum RFC5429Coverage {
+    static let entries: [RFCReference] = [
+        .init("2.1", "Sieve implementations that implement the \"ereject\" action must use the \"ereject\" capability string.", rfc: 5429),
+        .init("2.1", "The \"ereject\" action cancels the implicit keep and refuses delivery of a message.", rfc: 5429),
+        .init("2.1", "The \"reason\" string is a UTF-8 [UTF-8] string specifying the reason for refusal.", rfc: 5429),
+        .init("2.2", "Sieve implementations that implement the \"reject\" action must use the \"reject\" capability string.", rfc: 5429),
+        .init("2.3", "Implementations MUST NOT silently upgrade \"reject\" actions to \"ereject\" actions in a Sieve script because this might lead to unpleasant changes of behavior not expected by the script owner.", rfc: 5429),
+        .init("2.4", "Implementations MUST prohibit the execution of more than one \"reject\" in a Sieve script.", rfc: 5429),
+        .init("2.4", "\"reject\" MUST be incompatible with the \"vacation\" action.", rfc: 5429, status: .deferred),
+        .init("2.5", "If the SMTP/LMTP server supports RFC 2034 [ENHANCED-CODES], it MUST prepend an appropriate Enhanced Error Code to the \"reason\" text.", rfc: 5429, status: .notApplicable),
+    ]
+}
+
 struct TestMessage: Sieve.Message {
     var size: UInt64
     var headers: [String: [String]]
     var headerAddresses: [String: [Sieve.Address]]
     var envelope: [String: Sieve.EnvelopeAddress]
+    var supportsProtocolLevelRejection: Bool
 
     init(
         size: UInt64 = 0,
         headers: [String: [String]] = [:],
         headerAddresses: [String: [Sieve.Address]] = [:],
-        envelope: [String: Sieve.EnvelopeAddress] = [:]
+        envelope: [String: Sieve.EnvelopeAddress] = [:],
+        supportsProtocolLevelRejection: Bool = false
     ) {
         self.size = size
         self.headers = Dictionary(uniqueKeysWithValues: headers.map { (asciiKey($0.key), $0.value) })
@@ -70,6 +87,7 @@ struct TestMessage: Sieve.Message {
             uniqueKeysWithValues: headerAddresses.map { (asciiKey($0.key), $0.value) }
         )
         self.envelope = Dictionary(uniqueKeysWithValues: envelope.map { (asciiKey($0.key), $0.value) })
+        self.supportsProtocolLevelRejection = supportsProtocolLevelRejection
     }
 
     func headerValues(for name: String) -> [String] {

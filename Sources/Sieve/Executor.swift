@@ -3,6 +3,7 @@ internal struct Executor<M: Sieve.Message> {
     private let limits: Sieve.ExecutionLimits
     private var actions: [Sieve.Action] = []
     private var redirectCount: UInt = 0
+    private var rejectionCount: UInt = 0
 
     init(message: M, limits: Sieve.ExecutionLimits) {
         self.message = message
@@ -57,7 +58,33 @@ internal struct Executor<M: Sieve.Message> {
             redirectCount += 1
         case .discard:
             try append(.discard, at: location)
+        case .reject(let reason):
+            try executeRejection(.reject(reason: reason), at: location)
+        case .ereject(let reason):
+            guard message.supportsProtocolLevelRejection else {
+                throw error(
+                    "ereject requires an execution environment that supports protocol-level rejection",
+                    category: .semantic,
+                    at: location
+                )
+            }
+            try executeRejection(.ereject(reason: reason), at: location)
         }
+    }
+
+    private mutating func executeRejection(
+        _ action: Sieve.Action,
+        at location: Sieve.SourceLocation
+    ) throws(Sieve.ExecutionError) {
+        guard rejectionCount == 0 else {
+            throw error(
+                "a Sieve execution may perform at most one reject or ereject action",
+                category: .semantic,
+                at: location
+            )
+        }
+        try append(action, at: location)
+        rejectionCount += 1
     }
 
     private mutating func append(
@@ -137,9 +164,10 @@ internal struct Executor<M: Sieve.Message> {
 
     private func error(
         _ message: String,
+        category: Sieve.ExecutionError.Category = .limit,
         at location: Sieve.SourceLocation
     ) -> Sieve.ExecutionError {
-        .init(category: .limit, message: message, location: location)
+        .init(category: category, message: message, location: location)
     }
 }
 

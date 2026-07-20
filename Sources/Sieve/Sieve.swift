@@ -96,6 +96,24 @@ extension Sieve {
 
         /// Silently cancel delivery to the default mailbox.
         case discard
+
+        /// Refuse delivery while preserving the exact UTF-8 refusal reason.
+        ///
+        /// The action consumer performs refusal according to RFC 5429,
+        /// normally by generating an MDN unless protocol-level rejection can
+        /// preserve the reason exactly.
+        ///
+        /// - Parameter reason: The reason supplied by the Sieve script.
+        case reject(reason: String)
+
+        /// Refuse delivery, favoring SMTP or LMTP protocol-level rejection.
+        ///
+        /// If protocol-level refusal fails, the action consumer follows RFC
+        /// 5429's fallback behavior. It may replace a non-ASCII reason when
+        /// the transport cannot convey UTF-8 response text.
+        ///
+        /// - Parameter reason: The reason supplied by the Sieve script.
+        case ereject(reason: String)
     }
 
     /// Site-policy limits applied while constructing an action plan.
@@ -162,6 +180,14 @@ extension Sieve {
         /// - Returns: The address for that part, the null reverse-path, or
         ///   `nil` when the part is unavailable.
         func envelopeAddress(for part: String) -> EnvelopeAddress?
+
+        /// Whether this execution environment can reject at the protocol level.
+        ///
+        /// RFC 5429 prohibits offering `ereject` in environments without
+        /// SMTP- or LMTP-level rejection. The default implementation is
+        /// `false`, preserving existing conformers while making the extension
+        /// unavailable until they explicitly opt in.
+        var supportsProtocolLevelRejection: Bool { get }
     }
 
     /// A parsed email address used by address and envelope tests.
@@ -204,6 +230,12 @@ extension Sieve {
 }
 
 extension Sieve.Message {
+    /// Indicates by default that protocol-level rejection is unavailable.
+    ///
+    /// Conforming types override this property only when their action
+    /// consumer can perform SMTP- or LMTP-level refusal.
+    public var supportsProtocolLevelRejection: Bool { false }
+
     /// Indicates by default that a header is not address-bearing.
     ///
     /// Conforming types override this method when they provide semantic

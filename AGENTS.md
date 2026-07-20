@@ -40,15 +40,24 @@ source files. They apply throughout this repository.
 - The intentional text limitation is UTF-8-only source and IR strings. Reject
   an `encoded-character` result that is not valid UTF-8 rather than replacing
   or silently changing octets.
-- `fileinto`, `envelope`, and `encoded-character` are optional capabilities and
-  must be declared with case-sensitive `require` before use.
+- `fileinto`, `envelope`, `encoded-character`, `reject`, and `ereject` are
+  optional capabilities and must be declared with case-sensitive `require`
+  before use. `reject` and `ereject` are independent capabilities.
+- Default `Sieve.Message.supportsProtocolLevelRejection` to `false`. Executing
+  `ereject` without that environment support is an atomic execution error;
+  never silently upgrade `reject` to `ereject`.
+- Permit rejection and delivery actions to coexist in a plan so the consumer
+  can implement an archival site policy, while documenting that RFC 5429 does
+  not recommend the combination. Prohibit more than one executed rejection.
 - When adding an extension, update its capability recognition, command/test
   lowering, IR, evaluation, action interaction, message data, README support
   table, and RFC-linked tests together.
 - Add new `Sieve.Message` requirements with a default unavailable
   implementation whenever possible, preserving existing conformers.
 - This library plans actions only. Message delivery, mailbox existence,
-  redirect submission, and loop detection belong to the plan consumer.
+  redirect submission, loop detection, SMTP/LMTP refusal, DSN/MDN generation,
+  enhanced status codes, and response-encoding fallback belong to the plan
+  consumer.
 
 ## Testing
 

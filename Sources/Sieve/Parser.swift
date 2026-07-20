@@ -33,6 +33,8 @@ internal struct Parser {
             "fileinto",
             "envelope",
             "encoded-character",
+            "reject",
+            "ereject",
             "comparator-i;octet",
             "comparator-i;ascii-casemap",
         ]
@@ -147,6 +149,16 @@ internal struct Parser {
             }
             try consume(.semicolon, message: "redirect must end after its address argument")
             kind = .action(.redirect(address))
+        case "reject":
+            try requireCapability("reject", at: token.range.lowerBound)
+            let reason = try parseSingleString()
+            try consume(.semicolon, message: "reject must end after its reason argument")
+            kind = .action(.reject(reason))
+        case "ereject":
+            try requireCapability("ereject", at: token.range.lowerBound)
+            let reason = try parseSingleString()
+            try consume(.semicolon, message: "ereject must end after its reason argument")
+            kind = .action(.ereject(reason))
         default:
             throw error(.semantic, "unknown command \"\(text(of: token))\"", at: token.range.lowerBound)
         }
