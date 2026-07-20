@@ -67,6 +67,31 @@ enum RFC5429Coverage {
     ]
 }
 
+enum RFC5231Coverage {
+    static let entries: [RFCReference] = [
+        .init("1", "The capability string associated with the extension defined in this document is \"relational\".", rfc: 5231),
+        .init("3", "The \"i;ascii-numeric\" comparator, as defined in [RFC4790], MUST be supported for any implementation of this extension.", rfc: 5231),
+        .init("4.1", "The VALUE match type does a relational comparison between strings.", rfc: 5231),
+        .init("4.1", "If there are multiple values on either side or both sides, the test is considered true if any pair is true.", rfc: 5231),
+        .init("4.2", "The COUNT match type first determines the number of the specified entities in the message and does a relational comparison of the number of entities, as defined below, to the values specified in the test expression.", rfc: 5231),
+        .init("4.2", "The COUNT match type SHOULD only be used with numeric comparators.", rfc: 5231),
+        .init("4.2", "The Address Test counts the number of addresses (the number of \"mailbox\" elements, as defined in [RFC2822]) in the specified fields.", rfc: 5231),
+        .init("4.2", "The envelope \"from\" will be 0 if the MAIL FROM is empty, or 1 if MAIL FROM is not empty.", rfc: 5231),
+        .init("4.2", "The Header Test counts the total number of instances of the specified fields.", rfc: 5231),
+        .init("4.2", "In all cases, if more than one field name is specified, the counts for all specified fields are added together to obtain the number for comparison.", rfc: 5231),
+        .init("5", "There is no interaction with any other Sieve operations, nor with any known extensions.", rfc: 5231),
+    ]
+}
+
+enum RFC4790Coverage {
+    static let entries: [RFCReference] = [
+        .init("9.1.1", "The \"i;ascii-numeric\" collation is a simple collation intended for use with arbitrarily-sized, unsigned decimal integer numbers stored as octet strings.", rfc: 4790),
+        .init("9.1.1", "Before converting from string to integer, the input string is truncated at the first non-digit character.", rfc: 4790),
+        .init("9.1.1", "All input is valid; strings that do not start with a digit represent positive infinity.", rfc: 4790),
+        .init("9.1.1", "The equality operation returns \"match\" if the two strings represent the same number (i.e., leading zeroes and trailing non-digits are disregarded), and \"no-match\" if the two strings represent different numbers.", rfc: 4790),
+    ]
+}
+
 struct TestMessage: Sieve.Message {
     var size: UInt64
     var headers: [String: [String]]

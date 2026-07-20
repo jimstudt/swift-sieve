@@ -40,9 +40,19 @@ source files. They apply throughout this repository.
 - The intentional text limitation is UTF-8-only source and IR strings. Reject
   an `encoded-character` result that is not valid UTF-8 rather than replacing
   or silently changing octets.
-- `fileinto`, `envelope`, `encoded-character`, `reject`, and `ereject` are
-  optional capabilities and must be declared with case-sensitive `require`
-  before use. `reject` and `ereject` are independent capabilities.
+- `fileinto`, `envelope`, `encoded-character`, `relational`, `reject`, and
+  `ereject` are optional capabilities and must be declared with case-sensitive
+  `require` before use. `reject` and `ereject` are independent capabilities.
+- Keep comparator support deliberately limited to `i;octet`,
+  `i;ascii-casemap`, and `i;ascii-numeric`. The first two are mandatory base
+  comparators and need no `require`; numeric use requires the case-sensitive
+  `comparator-i;ascii-numeric` capability.
+- Implement `i;ascii-numeric` with arbitrary-length decimal-prefix comparison,
+  including RFC 4790's leading-zero, trailing-nondigit, and positive-infinity
+  rules. Do not narrow it to a Swift fixed-width integer.
+- Restrict relational `:count` to `i;ascii-numeric`. Count header instances,
+  semantic mailbox addresses, and non-null envelope addresses across every
+  named field or part; a null reverse-path contributes zero.
 - Default `Sieve.Message.supportsProtocolLevelRejection` to `false`. Executing
   `ereject` without that environment support is an atomic execution error;
   never silently upgrade `reject` to `ereject`.

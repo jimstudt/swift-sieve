@@ -10,6 +10,7 @@ The current implementation supports:
 | Standard | Capabilities |
 | --- | --- |
 | [RFC 5228](https://www.rfc-editor.org/rfc/rfc5228.html) | Core language, `fileinto`, `envelope`, and `encoded-character` |
+| [RFC 5231](https://www.rfc-editor.org/rfc/rfc5231.html) | `relational` with `:value` and `:count` |
 | [RFC 5429](https://www.rfc-editor.org/rfc/rfc5429.html) | `reject` and `ereject` |
 
 ## Requirements
@@ -138,6 +139,15 @@ Outside strings and comments, the compiler enforces ASCII input and rejects
 NUL. Strict mode accepts line endings only as CRLF; the opt-in tolerant mode
 also accepts LF and U+2028 LINE SEPARATOR. Capability names remain
 case-sensitive; language identifiers and tags are ASCII case-insensitive.
+
+RFC 5231 relational matching supports `gt`, `ge`, `lt`, `le`, `eq`, and
+`ne`. Comparator support is deliberately limited to `i;octet`,
+`i;ascii-casemap`, and RFC 4790's `i;ascii-numeric`. The numeric comparator
+requires the case-sensitive `comparator-i;ascii-numeric` capability and uses
+arbitrary-length unsigned decimal prefixes. Values that do not begin with a
+digit compare as positive infinity. `:count` is restricted to this numeric
+comparator and aggregates header instances, semantic addresses, or envelope
+addresses as RFC 5231 specifies.
 
 `reject` and `ereject` are separately gated capabilities. Executing `ereject`
 requires `Message.supportsProtocolLevelRejection` to be `true`; otherwise

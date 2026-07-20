@@ -50,12 +50,24 @@ internal struct MatchOptions: Sendable {
 internal enum Comparator: Equatable, Sendable {
     case octet
     case asciiCasemap
+    case asciiNumeric
 }
 
 internal enum MatchType: Equatable, Sendable {
     case `is`
     case contains
     case matches
+    case value(RelationalOperator)
+    case count(RelationalOperator)
+}
+
+internal enum RelationalOperator: Equatable, Sendable {
+    case greaterThan
+    case greaterThanOrEqual
+    case lessThan
+    case lessThanOrEqual
+    case equal
+    case notEqual
 }
 
 internal enum AddressPart: Equatable, Sendable {

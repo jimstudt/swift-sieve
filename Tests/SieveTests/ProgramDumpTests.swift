@@ -67,3 +67,23 @@ func programDumpRejectionActions() throws {
     #expect(dump.contains("    reject \"No\";\r\n"))
     #expect(dump.contains("    ereject \"Never\";\r\n"))
 }
+
+@Test("[Implementation] Program dump renders RFC 5231 relational matches")
+func programDumpRelationalMatches() throws {
+    let program = try Sieve.compile(
+        "require [\"relational\", \"comparator-i;ascii-numeric\"]; "
+            + "if allof (header :count \"ge\" :comparator \"i;ascii-numeric\" \"Received\" \"3\", "
+            + "header :value \"lt\" :comparator \"i;octet\" \"X-Priority\" \"3\") { keep; }"
+    )
+    let dump = program.dump()
+
+    #expect(dump.contains(
+        "# Inferred optional capability use: comparator-i;ascii-numeric, relational.\r\n"
+    ))
+    #expect(dump.contains(
+        "header :comparator \"i;ascii-numeric\" :count \"ge\" \"Received\" \"3\""
+    ))
+    #expect(dump.contains(
+        "header :comparator \"i;octet\" :value \"lt\" \"X-Priority\" \"3\""
+    ))
+}

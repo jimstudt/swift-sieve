@@ -35,8 +35,10 @@ internal struct Parser {
             "encoded-character",
             "reject",
             "ereject",
+            "relational",
             "comparator-i;octet",
             "comparator-i;ascii-casemap",
+            "comparator-i;ascii-numeric",
         ]
         for capability in required {
             guard supported.contains(capability) else {
@@ -262,6 +264,9 @@ internal struct Parser {
                 switch name {
                 case "i;octet": result.comparator = .octet
                 case "i;ascii-casemap": result.comparator = .asciiCasemap
+                case "i;ascii-numeric":
+                    try requireCapability("comparator-i;ascii-numeric", at: tag.range.lowerBound)
+                    result.comparator = .asciiNumeric
                 default:
                     throw error(.capability, "unsupported comparator \"\(name)\"", at: tag.range.lowerBound)
                 }
@@ -275,6 +280,31 @@ internal struct Parser {
                 case ":matches": result.matchType = .matches
                 default: result.matchType = .is
                 }
+            case ":value", ":count":
+                try requireCapability("relational", at: tag.range.lowerBound)
+                guard !sawMatchType else {
+                    throw error(.semantic, "match type may only be specified once", at: tag.range.lowerBound)
+                }
+                sawMatchType = true
+                let spelling = asciiLowercased(try parseSingleString())
+                let relationalOperator: RelationalOperator
+                switch spelling {
+                case "gt": relationalOperator = .greaterThan
+                case "ge": relationalOperator = .greaterThanOrEqual
+                case "lt": relationalOperator = .lessThan
+                case "le": relationalOperator = .lessThanOrEqual
+                case "eq": relationalOperator = .equal
+                case "ne": relationalOperator = .notEqual
+                default:
+                    throw error(
+                        .semantic,
+                        "unknown relational operator \"\(spelling)\"",
+                        at: tag.range.lowerBound
+                    )
+                }
+                result.matchType = normalizedText(of: tag) == ":value"
+                    ? .value(relationalOperator)
+                    : .count(relationalOperator)
             case ":all" where allowAddressPart,
                  ":localpart" where allowAddressPart,
                  ":domain" where allowAddressPart:
@@ -290,6 +320,26 @@ internal struct Parser {
             default:
                 throw error(.semantic, "unsupported tagged argument \"\(text(of: tag))\"", at: tag.range.lowerBound)
             }
+        }
+
+        if result.comparator == .asciiNumeric {
+            switch result.matchType {
+            case .contains, .matches:
+                throw error(
+                    .semantic,
+                    "i;ascii-numeric does not support substring or wildcard matching",
+                    at: currentOffset
+                )
+            case .is, .value, .count:
+                break
+            }
+        }
+        if case .count = result.matchType, result.comparator != .asciiNumeric {
+            throw error(
+                .semantic,
+                ":count requires the i;ascii-numeric comparator",
+                at: currentOffset
+            )
         }
         return result
     }

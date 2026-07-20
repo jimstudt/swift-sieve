@@ -130,6 +130,7 @@ private struct ProgramDumper {
         switch options.comparator {
         case .octet: comparator = "i;octet"
         case .asciiCasemap: comparator = "i;ascii-casemap"
+        case .asciiNumeric: comparator = "i;ascii-numeric"
         }
 
         let matchType: String
@@ -137,6 +138,10 @@ private struct ProgramDumper {
         case .is: matchType = ":is"
         case .contains: matchType = ":contains"
         case .matches: matchType = ":matches"
+        case .value(let relationalOperator):
+            matchType = ":value \(renderString(render(relationalOperator)))"
+        case .count(let relationalOperator):
+            matchType = ":count \(renderString(render(relationalOperator)))"
         }
 
         var rendered = ":comparator \(renderString(comparator)) \(matchType)"
@@ -148,6 +153,17 @@ private struct ProgramDumper {
             }
         }
         return rendered
+    }
+
+    private func render(_ relationalOperator: RelationalOperator) -> String {
+        switch relationalOperator {
+        case .greaterThan: "gt"
+        case .greaterThanOrEqual: "ge"
+        case .lessThan: "lt"
+        case .lessThanOrEqual: "le"
+        case .equal: "eq"
+        case .notEqual: "ne"
+        }
     }
 
     private func renderStringList(_ values: [String]) -> String {
@@ -206,13 +222,28 @@ private struct ProgramDumper {
 
     private func inspect(_ expression: TestExpression, capabilities: inout Set<String>) {
         switch expression.kind {
-        case .envelope:
+        case .envelope(let options, _, _):
             capabilities.insert("envelope")
+            inspect(options, capabilities: &capabilities)
+        case .address(let options, _, _), .header(let options, _, _):
+            inspect(options, capabilities: &capabilities)
         case .allOf(let tests), .anyOf(let tests):
             for test in tests { inspect(test, capabilities: &capabilities) }
         case .not(let test):
             inspect(test, capabilities: &capabilities)
-        case .address, .exists, .false, .header, .size, .true:
+        case .exists, .false, .size, .true:
+            break
+        }
+    }
+
+    private func inspect(_ options: MatchOptions, capabilities: inout Set<String>) {
+        if options.comparator == .asciiNumeric {
+            capabilities.insert("comparator-i;ascii-numeric")
+        }
+        switch options.matchType {
+        case .value, .count:
+            capabilities.insert("relational")
+        case .is, .contains, .matches:
             break
         }
     }

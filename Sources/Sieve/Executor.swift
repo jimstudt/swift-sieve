@@ -109,28 +109,42 @@ internal struct Executor<M: Sieve.Message> {
     private func evaluate(_ expression: TestExpression) -> Bool {
         switch expression.kind {
         case .true:
-            true
+            return true
         case .false:
-            false
+            return false
         case .not(let child):
-            !evaluate(child)
+            return !evaluate(child)
         case .allOf(let tests):
-            tests.allSatisfy(evaluate)
+            return tests.allSatisfy(evaluate)
         case .anyOf(let tests):
-            tests.contains(where: evaluate)
+            return tests.contains(where: evaluate)
         case .exists(let names):
-            names.allSatisfy { isValidHeaderName($0) && !message.headerValues(for: $0).isEmpty }
+            return names.allSatisfy { isValidHeaderName($0) && !message.headerValues(for: $0).isEmpty }
         case .size(let comparison, let limit):
-            comparison == .over ? message.size > limit : message.size < limit
+            return comparison == .over ? message.size > limit : message.size < limit
         case .header(let options, let headers, let keys):
-            headers.contains { header in
+            if case .count = options.matchType {
+                let count = headers.reduce(into: 0) { count, header in
+                    guard isValidHeaderName(header) else { return }
+                    count += message.headerValues(for: header).count
+                }
+                return countMatches(count, keys: keys, options: options)
+            }
+            return headers.contains { header in
                 guard isValidHeaderName(header) else { return false }
                 return message.headerValues(for: header).contains { value in
                     keys.contains { matches(trimASCIIWhitespace(value), key: $0, options: options) }
                 }
             }
         case .address(let options, let headers, let keys):
-            headers.contains { header in
+            if case .count = options.matchType {
+                let count = headers.reduce(into: 0) { count, header in
+                    guard isValidHeaderName(header) else { return }
+                    count += message.addresses(inHeaderNamed: header)?.count ?? 0
+                }
+                return countMatches(count, keys: keys, options: options)
+            }
+            return headers.contains { header in
                 guard isValidHeaderName(header), let addresses = message.addresses(inHeaderNamed: header) else {
                     return false
                 }
@@ -140,7 +154,15 @@ internal struct Executor<M: Sieve.Message> {
                 }
             }
         case .envelope(let options, let parts, let keys):
-            parts.contains { part in
+            if case .count = options.matchType {
+                let count = parts.reduce(into: 0) { count, part in
+                    if case .address? = message.envelopeAddress(for: asciiLowercased(part)) {
+                        count += 1
+                    }
+                }
+                return countMatches(count, keys: keys, options: options)
+            }
+            return parts.contains { part in
                 guard let address = message.envelopeAddress(for: asciiLowercased(part)) else { return false }
                 let value: String
                 switch address {
@@ -152,6 +174,11 @@ internal struct Executor<M: Sieve.Message> {
                 return keys.contains { matches(value, key: $0, options: options) }
             }
         }
+    }
+
+    private func countMatches(_ count: Int, keys: [String], options: MatchOptions) -> Bool {
+        let value = String(count)
+        return keys.contains { matches(value, key: $0, options: options) }
     }
 
     private func addressValue(_ address: Sieve.Address, part: AddressPart) -> String {
@@ -181,12 +208,91 @@ private func matches(_ value: String, key: String, options: MatchOptions) -> Boo
 
     switch options.matchType {
     case .is:
-        return valueBytes == keyBytes
+        return compare(valueBytes, keyBytes, using: options.comparator) == .equal
     case .contains:
+        guard options.comparator != .asciiNumeric else { return false }
         return contains(valueBytes, keyBytes)
     case .matches:
+        guard options.comparator != .asciiNumeric else { return false }
         return wildcardMatches(valueBytes, pattern: keyBytes)
+    case .value(let relationalOperator), .count(let relationalOperator):
+        return relationalOperator.accepts(compare(valueBytes, keyBytes, using: options.comparator))
     }
+}
+
+private enum CollationOrder: Equatable {
+    case less
+    case equal
+    case greater
+}
+
+private extension RelationalOperator {
+    func accepts(_ order: CollationOrder) -> Bool {
+        switch self {
+        case .greaterThan: order == .greater
+        case .greaterThanOrEqual: order == .greater || order == .equal
+        case .lessThan: order == .less
+        case .lessThanOrEqual: order == .less || order == .equal
+        case .equal: order == .equal
+        case .notEqual: order != .equal
+        }
+    }
+}
+
+private func compare(
+    _ left: [UInt8],
+    _ right: [UInt8],
+    using comparator: Comparator
+) -> CollationOrder {
+    switch comparator {
+    case .octet, .asciiCasemap:
+        lexicographicOrder(left, right)
+    case .asciiNumeric:
+        numericOrder(left, right)
+    }
+}
+
+private func lexicographicOrder(_ left: [UInt8], _ right: [UInt8]) -> CollationOrder {
+    lexicographicOrder(left[...], right[...])
+}
+
+private func lexicographicOrder(
+    _ left: ArraySlice<UInt8>,
+    _ right: ArraySlice<UInt8>
+) -> CollationOrder {
+    for (leftByte, rightByte) in zip(left, right) {
+        if leftByte < rightByte { return .less }
+        if leftByte > rightByte { return .greater }
+    }
+    if left.count < right.count { return .less }
+    if left.count > right.count { return .greater }
+    return .equal
+}
+
+private func numericOrder(_ left: [UInt8], _ right: [UInt8]) -> CollationOrder {
+    let leftDigits = significantNumericPrefix(left)
+    let rightDigits = significantNumericPrefix(right)
+
+    switch (leftDigits, rightDigits) {
+    case (nil, nil):
+        return .equal
+    case (nil, _):
+        return .greater
+    case (_, nil):
+        return .less
+    case (.some(let leftDigits), .some(let rightDigits)):
+        if leftDigits.count < rightDigits.count { return .less }
+        if leftDigits.count > rightDigits.count { return .greater }
+        return lexicographicOrder(leftDigits, rightDigits)
+    }
+}
+
+private func significantNumericPrefix(_ bytes: [UInt8]) -> ArraySlice<UInt8>? {
+    guard let first = bytes.first, ASCII.isDigit(first) else { return nil }
+    let end = bytes.firstIndex(where: { !ASCII.isDigit($0) }) ?? bytes.endIndex
+    var start = bytes.startIndex
+    while start + 1 < end, bytes[start] == ASCII.digitZero { start += 1 }
+    return bytes[start..<end]
 }
 
 private func contains(_ value: [UInt8], _ key: [UInt8]) -> Bool {
