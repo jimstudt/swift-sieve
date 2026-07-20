@@ -32,6 +32,7 @@ internal struct TestExpression: Sendable {
         case allOf([TestExpression])
         case anyOf([TestExpression])
         case envelope(options: MatchOptions, parts: [String], keys: [String])
+        case environment(options: MatchOptions, name: String, keys: [String])
         case exists([String])
         case `false`
         case header(options: MatchOptions, headers: [String], keys: [String])

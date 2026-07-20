@@ -33,6 +33,7 @@ internal struct Parser {
             "fileinto",
             "envelope",
             "encoded-character",
+            "environment",
             "reject",
             "ereject",
             "relational",
@@ -214,6 +215,13 @@ internal struct Parser {
                 )
             }
             kind = .spam(options: options, key: try parseSingleString())
+        case "environment":
+            try requireCapability("environment", at: token.range.lowerBound)
+            kind = .environment(
+                options: try parseMatchOptions(allowAddressPart: false),
+                name: try parseSingleString(),
+                keys: try parseStringList()
+            )
         case "virustest":
             try requireCapability("virustest", at: token.range.lowerBound)
             kind = .virus(

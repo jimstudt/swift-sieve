@@ -10,6 +10,7 @@ The current implementation supports:
 | Standard | Capabilities |
 | --- | --- |
 | [RFC 5228](https://www.rfc-editor.org/rfc/rfc5228.html) | Core language, `fileinto`, `envelope`, and `encoded-character` |
+| [RFC 5183](https://www.rfc-editor.org/rfc/rfc5183.html) | `environment` |
 | [RFC 5231](https://www.rfc-editor.org/rfc/rfc5231.html) | `relational` with `:value` and `:count` |
 | [RFC 5235](https://www.rfc-editor.org/rfc/rfc5235.html) | `spamtest`, `spamtestplus`, and `virustest` |
 | [RFC 5429](https://www.rfc-editor.org/rfc/rfc5429.html) | `reject` and `ereject` |
@@ -92,6 +93,7 @@ Execution defaults to 100 total actions and 10 redirects. Pass a custom
 ```swift
 let actions = try program.execute(
     message: message,
+    environment: environment,
     limits: .init(maximumActions: 25, maximumRedirects: 3)
 )
 ```
@@ -133,6 +135,33 @@ returning `[]` means it is address-bearing but has no usable address.
 
 Raw RFC 5322 and MIME parsing is deliberately outside this package. A separate
 adapter package can provide that functionality later.
+
+## Environment contract
+
+RFC 5183 execution context is supplied separately from message data and is
+optional:
+
+```swift
+struct Context: Sieve.Environment {
+    var domain: String? = "example.com"
+    var host: String? = "mx.example.com"
+    var location: Sieve.EnvironmentLocation? = .mailDeliveryAgent
+    var phase: Sieve.EnvironmentPhase? = .during
+
+    func vendorExtension(_ name: String) -> String? {
+        name == "vnd.example.queue" ? "priority" : nil
+    }
+}
+
+let actions = try program.execute(message: message, environment: Context())
+```
+
+The remaining standard properties—`name`, `remoteHost`, `remoteIP`, and
+`version`—also default to `nil`. A `nil` value means the item does not exist,
+so its test fails even for `:count "eq" "0"`. An empty string means the item
+exists but is empty and therefore has a count of zero. The vendor callback is
+used only for names beginning with `vnd.`. Remote host names may come from
+untrusted DNS data and must not be treated as authenticated identities.
 
 ## Standards notes
 

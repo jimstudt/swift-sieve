@@ -109,6 +109,9 @@ private struct ProgramDumper {
             "exists \(renderStringList(headers))"
         case .size(let comparison, let limit):
             "size \(comparison == .over ? ":over" : ":under") \(limit)"
+        case .environment(let options, let name, let keys):
+            "environment \(renderOptions(options, includeAddressPart: false)) "
+                + "\(renderString(name)) \(renderStringList(keys))"
         case .spam(let options, let key):
             "spamtest \(renderOptions(options, includeAddressPart: false)) \(renderString(key))"
         case .virus(let options, let key):
@@ -229,6 +232,9 @@ private struct ProgramDumper {
         switch expression.kind {
         case .envelope(let options, _, _):
             capabilities.insert("envelope")
+            inspect(options, capabilities: &capabilities)
+        case .environment(let options, _, _):
+            capabilities.insert("environment")
             inspect(options, capabilities: &capabilities)
         case .address(let options, _, _), .header(let options, _, _):
             inspect(options, capabilities: &capabilities)

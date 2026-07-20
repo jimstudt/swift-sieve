@@ -109,3 +109,24 @@ func programDumpStatusTests() throws {
         "virustest :comparator \"i;ascii-numeric\" :count \"eq\" \"0\""
     ))
 }
+
+@Test("[Implementation] Program dump renders RFC 5183 environment tests")
+func programDumpEnvironmentTests() throws {
+    let program = try Sieve.compile(
+        "require [\"environment\", \"relational\", \"comparator-i;ascii-numeric\"]; "
+            + "if environment :count \"eq\" :comparator \"i;ascii-numeric\" "
+            + "\"remote-host\" \"0\" { keep; } else { "
+            + "if environment :matches \"vnd.example.queue\" [\"bulk\", \"*priority\"] { discard; } }"
+    )
+    let dump = program.dump()
+
+    #expect(dump.contains(
+        "# Inferred optional capability use: comparator-i;ascii-numeric, environment, relational.\r\n"
+    ))
+    #expect(dump.contains(
+        "environment :comparator \"i;ascii-numeric\" :count \"eq\" \"remote-host\" \"0\""
+    ))
+    #expect(dump.contains(
+        "environment :comparator \"i;ascii-casemap\" :matches \"vnd.example.queue\" [\"bulk\", \"*priority\"]"
+    ))
+}

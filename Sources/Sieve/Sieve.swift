@@ -65,6 +65,7 @@ extension Sieve {
         ///
         /// - Parameters:
         ///   - message: The semantic message data examined by the program.
+        ///   - environment: Optional RFC 5183 execution-context information.
         ///   - limits: Site-policy limits for the generated action plan.
         /// - Returns: Actions in script order, including an implicit
         ///   ``Action/keep`` when no executed action cancels it.
@@ -72,9 +73,10 @@ extension Sieve {
         ///   semantic constraint is violated.
         public func execute<M: Message>(
             message: M,
+            environment: (any Environment)? = nil,
             limits: ExecutionLimits = .default
         ) throws(ExecutionError) -> [Action] {
-            var executor = Executor(message: message, limits: limits)
+            var executor = Executor(message: message, environment: environment, limits: limits)
             return try executor.execute(commands)
         }
     }
@@ -145,6 +147,76 @@ extension Sieve {
 }
 
 extension Sieve {
+    /// Execution-context information exposed by RFC 5183's environment test.
+    ///
+    /// Every standard item defaults to unavailable. Return an empty string
+    /// when an item exists but its value is empty; return `nil` when the item
+    /// does not exist in the current execution context.
+    public protocol Environment {
+        /// The primary DNS domain associated with the execution context.
+        var domain: String? { get }
+
+        /// The fully qualified domain name of the executing host.
+        var host: String? { get }
+
+        /// The kind of service evaluating the script.
+        var location: EnvironmentLocation? { get }
+
+        /// The product name of the Sieve interpreter.
+        var name: String? { get }
+
+        /// The point relative to final delivery at which evaluation occurs.
+        var phase: EnvironmentPhase? { get }
+
+        /// The remote SMTP, LMTP, or Submission client's host name.
+        ///
+        /// Return `""` when the item exists but the host name could not be
+        /// obtained, and `nil` when it is not applicable.
+        var remoteHost: String? { get }
+
+        /// The remote SMTP, LMTP, or Submission client's address literal.
+        var remoteIP: String? { get }
+
+        /// The product-specific version of the Sieve interpreter.
+        var version: String? { get }
+
+        /// Returns a vendor-defined environment item.
+        ///
+        /// This method is called only for item names beginning with `vnd.`.
+        /// Return `nil` when the named item does not exist.
+        ///
+        /// - Parameter name: The complete vendor item name, including `vnd.`.
+        /// - Returns: Its string value, an empty string, or `nil` if absent.
+        func vendorExtension(_ name: String) -> String?
+    }
+
+    /// The kind of service evaluating a Sieve script.
+    public enum EnvironmentLocation: String, Equatable, Hashable, Sendable, Codable {
+        /// A Message Transfer Agent (`"MTA"`).
+        case messageTransferAgent = "MTA"
+
+        /// A Mail Delivery Agent (`"MDA"`).
+        case mailDeliveryAgent = "MDA"
+
+        /// A Mail User Agent (`"MUA"`).
+        case mailUserAgent = "MUA"
+
+        /// A Message Store (`"MS"`).
+        case messageStore = "MS"
+    }
+
+    /// The point relative to final delivery where Sieve evaluation occurs.
+    public enum EnvironmentPhase: String, Equatable, Hashable, Sendable, Codable {
+        /// Processing before final delivery (`"pre"`).
+        case pre = "pre"
+
+        /// Processing during final delivery (`"during"`).
+        case during = "during"
+
+        /// Processing after final delivery (`"post"`).
+        case post = "post"
+    }
+
     /// The semantic message data required by the supported Sieve capabilities.
     ///
     /// Implementations perform ASCII-case-insensitive header lookup and
@@ -252,6 +324,38 @@ extension Sieve {
         /// The empty SMTP reverse-path (`<>`).
         case nullReversePath
     }
+}
+
+extension Sieve.Environment {
+    /// Indicates by default that the primary domain is unavailable.
+    public var domain: String? { nil }
+
+    /// Indicates by default that the host name is unavailable.
+    public var host: String? { nil }
+
+    /// Indicates by default that the service location is unavailable.
+    public var location: Sieve.EnvironmentLocation? { nil }
+
+    /// Indicates by default that the interpreter name is unavailable.
+    public var name: String? { nil }
+
+    /// Indicates by default that the delivery phase is unavailable.
+    public var phase: Sieve.EnvironmentPhase? { nil }
+
+    /// Indicates by default that the remote host is unavailable.
+    public var remoteHost: String? { nil }
+
+    /// Indicates by default that the remote address is unavailable.
+    public var remoteIP: String? { nil }
+
+    /// Indicates by default that the interpreter version is unavailable.
+    public var version: String? { nil }
+
+    /// Indicates by default that a vendor-defined item does not exist.
+    ///
+    /// - Parameter name: The complete vendor item name.
+    /// - Returns: Always `nil` in the default implementation.
+    public func vendorExtension(_ name: String) -> String? { nil }
 }
 
 extension Sieve.Message {

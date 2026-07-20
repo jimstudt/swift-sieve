@@ -40,8 +40,8 @@ source files. They apply throughout this repository.
 - The intentional text limitation is UTF-8-only source and IR strings. Reject
   an `encoded-character` result that is not valid UTF-8 rather than replacing
   or silently changing octets.
-- `fileinto`, `envelope`, `encoded-character`, `relational`, `spamtest`,
-  `spamtestplus`, `virustest`, `reject`, and `ereject` are optional
+- `fileinto`, `envelope`, `encoded-character`, `environment`, `relational`,
+  `spamtest`, `spamtestplus`, `virustest`, `reject`, and `ereject` are optional
   capabilities and must be declared with case-sensitive `require` before use.
   `reject` and `ereject` are independent capabilities.
 - Keep comparator support deliberately limited to `i;octet`,
@@ -65,6 +65,18 @@ source files. They apply throughout this repository.
 - Trust only semantic scores from the message adapter. Extracting scanner
   results from authenticated headers or invoking scanners is outside the core
   library and must not be inferred from ordinary message content.
+- Supply RFC 5183 context through the optional `Sieve.Environment` argument to
+  execution, never through `Sieve.Message`. Keep `phase` and `location`
+  strongly typed in Swift and lower their enum raw values to script strings.
+- Preserve the difference between an unavailable environment item (`nil`) and
+  a present empty item (`""`). A missing item always makes the environment test
+  false, including `:count`; an empty item has count zero.
+- Resolve all eight RFC 5183 initial standard items explicitly. Route only
+  names beginning with `vnd.` to `Environment.vendorExtension(_:)`; accept
+  unknown future standard names at compile time and make them unavailable at
+  execution until implemented.
+- Treat remote environment information, especially `remoteHost`, as
+  unauthenticated context unless the adapter establishes stronger guarantees.
 - Default `Sieve.Message.supportsProtocolLevelRejection` to `false`. Executing
   `ereject` without that environment support is an atomic execution error;
   never silently upgrade `reject` to `ereject`.

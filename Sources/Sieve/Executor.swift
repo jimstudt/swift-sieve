@@ -1,12 +1,18 @@
 internal struct Executor<M: Sieve.Message> {
     private let message: M
+    private let environment: (any Sieve.Environment)?
     private let limits: Sieve.ExecutionLimits
     private var actions: [Sieve.Action] = []
     private var redirectCount: UInt = 0
     private var rejectionCount: UInt = 0
 
-    init(message: M, limits: Sieve.ExecutionLimits) {
+    init(
+        message: M,
+        environment: (any Sieve.Environment)?,
+        limits: Sieve.ExecutionLimits
+    ) {
         self.message = message
+        self.environment = environment
         self.limits = limits
     }
 
@@ -126,6 +132,8 @@ internal struct Executor<M: Sieve.Message> {
             return names.allSatisfy { isValidHeaderName($0) && !message.headerValues(for: $0).isEmpty }
         case .size(let comparison, let limit):
             return comparison == .over ? message.size > limit : message.size < limit
+        case .environment(let options, let name, let keys):
+            return evaluateEnvironment(options: options, name: name, keys: keys)
         case .spam(let options, let key):
             return try evaluateSpam(options: options, key: key, at: expression.location)
         case .virus(let options, let key):
@@ -181,6 +189,36 @@ internal struct Executor<M: Sieve.Message> {
                 }
                 return keys.contains { matches(value, key: $0, options: options) }
             }
+        }
+    }
+
+    private func evaluateEnvironment(
+        options: MatchOptions,
+        name: String,
+        keys: [String]
+    ) -> Bool {
+        guard let value = environmentValue(named: name) else { return false }
+        let comparedValue = if case .count = options.matchType {
+            value.isEmpty ? "0" : "1"
+        } else {
+            value
+        }
+        return keys.contains { matches(comparedValue, key: $0, options: options) }
+    }
+
+    private func environmentValue(named item: String) -> String? {
+        guard let environment else { return nil }
+        return switch item {
+        case "domain": environment.domain
+        case "host": environment.host
+        case "location": environment.location?.rawValue
+        case "name": environment.name
+        case "phase": environment.phase?.rawValue
+        case "remote-host": environment.remoteHost
+        case "remote-ip": environment.remoteIP
+        case "version": environment.version
+        default:
+            item.hasPrefix("vnd.") ? environment.vendorExtension(item) : nil
         }
     }
 

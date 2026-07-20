@@ -109,6 +109,21 @@ enum RFC5235Coverage {
     ]
 }
 
+enum RFC5183Coverage {
+    static let entries: [RFCReference] = [
+        .init("3", "The capability string associated with the extension defined in this document is \"environment\".", rfc: 5183),
+        .init("4", "The environment test retrieves the item of environment information specified by the name string and matches it to the values specified in the key-list argument.", rfc: 5183),
+        .init("4", "The current message is not a direct source of information for the environment test; the item of information specified by the name string is extracted from the script's operating environment and the key-list argument comes from the script.", rfc: 5183),
+        .init("4", "The environment test MUST fail unconditionally if the specified information item does not exist.", rfc: 5183),
+        .init("4", "A script MUST NOT fail with an error if the item does not exist.", rfc: 5183),
+        .init("4", "The count of an environment test is 0 if the environment information returned is the empty string, or 1 otherwise.", rfc: 5183),
+        .init("4.1", "Implementations SHOULD support as many of the items on this initial list as possible.", rfc: 5183),
+        .init("4.1", "Possible values are \"pre\", \"during\", and \"post\", referring respectively to processing before, during, and after final delivery has taken place.", rfc: 5183),
+        .init("4.2", "Environment item names beginning with \"vnd.\" represent vendor-defined extensions.", rfc: 5183),
+        .init("5", "This information may come from an untrusted source.", rfc: 5183, status: .notApplicable),
+    ]
+}
+
 struct TestMessage: Sieve.Message {
     var size: UInt64
     var headers: [String: [String]]
@@ -151,6 +166,44 @@ struct TestMessage: Sieve.Message {
 
     func envelopeAddress(for part: String) -> Sieve.EnvelopeAddress? {
         envelope[asciiKey(part)]
+    }
+}
+
+struct TestEnvironment: Sieve.Environment {
+    var domain: String?
+    var host: String?
+    var location: Sieve.EnvironmentLocation?
+    var name: String?
+    var phase: Sieve.EnvironmentPhase?
+    var remoteHost: String?
+    var remoteIP: String?
+    var version: String?
+    var vendorExtensions: [String: String]
+
+    init(
+        domain: String? = nil,
+        host: String? = nil,
+        location: Sieve.EnvironmentLocation? = nil,
+        name: String? = nil,
+        phase: Sieve.EnvironmentPhase? = nil,
+        remoteHost: String? = nil,
+        remoteIP: String? = nil,
+        version: String? = nil,
+        vendorExtensions: [String: String] = [:]
+    ) {
+        self.domain = domain
+        self.host = host
+        self.location = location
+        self.name = name
+        self.phase = phase
+        self.remoteHost = remoteHost
+        self.remoteIP = remoteIP
+        self.version = version
+        self.vendorExtensions = vendorExtensions
+    }
+
+    func vendorExtension(_ name: String) -> String? {
+        vendorExtensions[name]
     }
 }
 
