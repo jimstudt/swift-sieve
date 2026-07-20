@@ -1,5 +1,10 @@
 # Sieve
 
+> [!WARNING]
+> **This is a lightly used, experimental implementation.** Do not expect
+> support, API stability, timely fixes, or production-readiness guarantees.
+> Independently review and test it before allowing it to control real mail.
+
 `Sieve` is a dependency-free Swift implementation of the email filtering
 language defined by [RFC 5228](https://www.rfc-editor.org/rfc/rfc5228.html).
 It compiles a script once, then evaluates the opaque program against semantic
@@ -218,6 +223,41 @@ execution throws atomically. A `reject` action is never silently upgraded to
 DSN/MDN, enhanced-status-code, and UTF-8 response handling. This package allows
 a rejection action and delivery action to coexist in a plan so a site can
 apply an archival policy, although RFC 5429 does not recommend that combination.
+
+## Not currently implemented
+
+The following published extension RFCs represented in the
+[IANA Sieve Extensions registry](https://www.iana.org/assignments/sieve-extensions/sieve-extensions.xhtml)
+are not currently implemented:
+
+| Standard | Extension capabilities or features |
+| --- | --- |
+| [RFC 3894](https://www.rfc-editor.org/rfc/rfc3894.html) | `copy` and `:copy` |
+| [RFC 5173](https://www.rfc-editor.org/rfc/rfc5173.html) | `body` |
+| [RFC 5229](https://www.rfc-editor.org/rfc/rfc5229.html) | `variables` |
+| [RFC 5230](https://www.rfc-editor.org/rfc/rfc5230.html) | `vacation` |
+| [RFC 5232](https://www.rfc-editor.org/rfc/rfc5232.html) | `imap4flags` and `:flags` |
+| [RFC 5260](https://www.rfc-editor.org/rfc/rfc5260.html) | `date` and `index` |
+| [RFC 5293](https://www.rfc-editor.org/rfc/rfc5293.html) | `editheader` |
+| [RFC 5435](https://www.rfc-editor.org/rfc/rfc5435.html) | `enotify` |
+| [RFC 5463](https://www.rfc-editor.org/rfc/rfc5463.html) | `ihave` and `error` |
+| [RFC 5490](https://www.rfc-editor.org/rfc/rfc5490.html) | `mailbox`, `mboxmetadata`, `servermetadata`, and `:create` |
+| [RFC 5703](https://www.rfc-editor.org/rfc/rfc5703.html) | MIME-part tests, iteration, extraction, enclosure, and replacement |
+| [RFC 6009](https://www.rfc-editor.org/rfc/rfc6009.html) | DSN and Deliver-By envelope and redirect extensions |
+| [RFC 6131](https://www.rfc-editor.org/rfc/rfc6131.html) | `vacation-seconds` |
+| [RFC 6134](https://www.rfc-editor.org/rfc/rfc6134.html) | `extlists` |
+| [RFC 6558](https://www.rfc-editor.org/rfc/rfc6558.html) | `convert` |
+| [RFC 6609](https://www.rfc-editor.org/rfc/rfc6609.html) | `include` |
+| [RFC 6785](https://www.rfc-editor.org/rfc/rfc6785.html) | `imapsieve` |
+| [RFC 7352](https://www.rfc-editor.org/rfc/rfc7352.html) | `duplicate` |
+| [RFC 8579](https://www.rfc-editor.org/rfc/rfc8579.html) | `special-use` |
+| [RFC 8580](https://www.rfc-editor.org/rfc/rfc8580.html) | `fcc` |
+| [RFC 9042](https://www.rfc-editor.org/rfc/rfc9042.html) | `mailboxid` |
+| [RFC 9671](https://www.rfc-editor.org/rfc/rfc9671.html) | `processcalendar` |
+
+This list covers published RFCs for IETF-controlled language extensions. It
+does not include vendor namespaces, the draft `regex` registration,
+notification transport methods, or the separate ManageSieve protocol.
 
 ## Development
 
