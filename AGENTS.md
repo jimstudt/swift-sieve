@@ -41,8 +41,9 @@ source files. They apply throughout this repository.
   an `encoded-character` result that is not valid UTF-8 rather than replacing
   or silently changing octets.
 - `fileinto`, `envelope`, `encoded-character`, `environment`, `relational`,
-  `spamtest`, `spamtestplus`, `virustest`, `reject`, and `ereject` are optional
-  capabilities and must be declared with case-sensitive `require` before use.
+  `spamtest`, `spamtestplus`, `subaddress`, `virustest`, `reject`, and `ereject`
+  are optional capabilities and must be declared with case-sensitive `require`
+  before use.
   `reject` and `ereject` are independent capabilities.
 - Keep comparator support deliberately limited to `i;octet`,
   `i;ascii-casemap`, and `i;ascii-numeric`. The first two are mandatory base
@@ -65,6 +66,10 @@ source files. They apply throughout this repository.
 - Trust only semantic scores from the message adapter. Extracting scanner
   results from authenticated headers or invoking scanners is outside the core
   library and must not be inferred from ordinary message content.
+- Represent RFC 5233 decomposition as an optional semantic `Subaddress` on
+  `Address`; never guess a separator from the local part. An absent value makes
+  `:user` fall back to the complete local part and makes `:detail` unavailable,
+  while an explicitly empty detail remains a matchable empty string.
 - Supply RFC 5183 context through the optional `Sieve.Environment` argument to
   execution, never through `Sieve.Message`. Keep `phase` and `location`
   strongly typed in Swift and lower their enum raw values to script strings.

@@ -130,3 +130,21 @@ func programDumpEnvironmentTests() throws {
         "environment :comparator \"i;ascii-casemap\" :matches \"vnd.example.queue\" [\"bulk\", \"*priority\"]"
     ))
 }
+
+@Test("[Implementation] Program dump renders RFC 5233 address parts")
+func programDumpSubaddressParts() throws {
+    let program = try Sieve.compile(
+        "require [\"subaddress\", \"envelope\"]; "
+            + "if address :user \"To\" \"ken\" { keep; } "
+            + "elsif envelope :detail \"to\" \"sieve\" { discard; }"
+    )
+    let dump = program.dump()
+
+    #expect(dump.contains("# Inferred optional capability use: envelope, subaddress.\r\n"))
+    #expect(dump.contains(
+        "address :comparator \"i;ascii-casemap\" :is :user \"To\" \"ken\""
+    ))
+    #expect(dump.contains(
+        "envelope :comparator \"i;ascii-casemap\" :is :detail \"to\" \"sieve\""
+    ))
+}

@@ -1,0 +1,33 @@
+{
+  "size": 214,
+  "headers": {
+    "To": {
+      "values": ["ken+sieve@example.org"],
+      "addresses": [
+        {
+          "value": "ken+sieve@example.org",
+          "localPart": "ken+sieve",
+          "domain": "example.org",
+          "subaddress": {
+            "user": "ken",
+            "detail": "sieve"
+          }
+        }
+      ]
+    }
+  },
+  "envelope": {
+    "to": {
+      "kind": "address",
+      "address": {
+        "value": "ken+sieve@example.org",
+        "localPart": "ken+sieve",
+        "domain": "example.org",
+        "subaddress": {
+          "user": "ken",
+          "detail": "sieve"
+        }
+      }
+    }
+  }
+}

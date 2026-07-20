@@ -39,6 +39,7 @@ internal struct Parser {
             "relational",
             "spamtest",
             "spamtestplus",
+            "subaddress",
             "virustest",
             "comparator-i;octet",
             "comparator-i;ascii-casemap",
@@ -342,7 +343,9 @@ internal struct Parser {
                 result.percent = true
             case ":all" where allowAddressPart,
                  ":localpart" where allowAddressPart,
-                 ":domain" where allowAddressPart:
+                 ":domain" where allowAddressPart,
+                 ":user" where allowAddressPart,
+                 ":detail" where allowAddressPart:
                 guard !sawAddressPart else {
                     throw error(.semantic, "address part may only be specified once", at: tag.range.lowerBound)
                 }
@@ -350,6 +353,12 @@ internal struct Parser {
                 switch normalizedText(of: tag) {
                 case ":localpart": result.addressPart = .localPart
                 case ":domain": result.addressPart = .domain
+                case ":user":
+                    try requireCapability("subaddress", at: tag.range.lowerBound)
+                    result.addressPart = .user
+                case ":detail":
+                    try requireCapability("subaddress", at: tag.range.lowerBound)
+                    result.addressPart = .detail
                 default: result.addressPart = .all
                 }
             default:

@@ -83,6 +83,19 @@ enum RFC5231Coverage {
     ]
 }
 
+enum RFC5233Coverage {
+    static let entries: [RFCReference] = [
+        .init("3", "The capability string associated with the extension defined in this document is \"subaddress\".", rfc: 5233),
+        .init("4", "Test commands that act exclusively on addresses may take the optional tagged arguments \":user\" and \":detail\" to specify what sub-part of the local-part of the address will be acted upon.", rfc: 5233),
+        .init("4", "The \":user\" argument specifies the user sub-part of the local-part of an address.", rfc: 5233),
+        .init("4", "If the address is not encoded to contain a detail sub-part, then \":user\" specifies the entire left side of the address (equivalent to \":localpart\").", rfc: 5233),
+        .init("4", "The \":detail\" argument specifies the detail sub-part of the local-part of an address.", rfc: 5233),
+        .init("4", "If the address is not encoded to contain a detail sub-part, then the address fails to match any of the specified keys.", rfc: 5233),
+        .init("4", "If a zero-length string is encoded as the detail sub-part, then \":detail\" resolves to the empty value (\"\").", rfc: 5233),
+        .init("4", "Implementations MUST make sure that the encoding method used for detailed addresses matches that which is used and/or allowed by the encompassing mail system, otherwise unexpected results might occur.", rfc: 5233),
+    ]
+}
+
 enum RFC4790Coverage {
     static let entries: [RFCReference] = [
         .init("9.1.1", "The \"i;ascii-numeric\" collation is a simple collation intended for use with arbitrarily-sized, unsigned decimal integer numbers stored as octet strings.", rfc: 4790),

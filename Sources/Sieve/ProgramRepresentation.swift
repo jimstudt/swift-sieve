@@ -78,6 +78,8 @@ internal enum AddressPart: Equatable, Sendable {
     case all
     case localPart
     case domain
+    case user
+    case detail
 }
 
 internal enum SizeComparison: Equatable, Sendable {

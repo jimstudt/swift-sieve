@@ -12,6 +12,7 @@ The current implementation supports:
 | [RFC 5228](https://www.rfc-editor.org/rfc/rfc5228.html) | Core language, `fileinto`, `envelope`, and `encoded-character` |
 | [RFC 5183](https://www.rfc-editor.org/rfc/rfc5183.html) | `environment` |
 | [RFC 5231](https://www.rfc-editor.org/rfc/rfc5231.html) | `relational` with `:value` and `:count` |
+| [RFC 5233](https://www.rfc-editor.org/rfc/rfc5233.html) | `subaddress` with `:user` and `:detail` |
 | [RFC 5235](https://www.rfc-editor.org/rfc/rfc5235.html) | `spamtest`, `spamtestplus`, and `virustest` |
 | [RFC 5429](https://www.rfc-editor.org/rfc/rfc5429.html) | `reject` and `ereject` |
 
@@ -130,6 +131,21 @@ struct Mail: Sieve.Message {
 Header lookup must be ASCII case-insensitive. Header strings must already be
 unfolded and decoded into Unicode. Parsed addresses contain the addr-spec,
 local part, and domain without phrases, comments, groups, or source routes.
+When a detail is encoded, adapters can also supply semantic RFC 5233 parts:
+
+```swift
+let recipient = Sieve.Address(
+    value: "ken+sieve@example.org",
+    localPart: "ken+sieve",
+    domain: "example.org",
+    subaddress: .init(user: "ken", detail: "sieve")
+)
+```
+
+Subaddress syntax is site-specific, so the library never guesses separators.
+With no `subaddress`, `:user` compares the complete local part and `:detail`
+has no candidate to match. An explicitly empty `detail` remains a present,
+matchable empty string.
 Returning `nil` from `addresses` means the field is not address-bearing;
 returning `[]` means it is address-bearing but has no usable address.
 

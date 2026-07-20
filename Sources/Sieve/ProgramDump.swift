@@ -158,6 +158,8 @@ private struct ProgramDumper {
             case .all: rendered += " :all"
             case .localPart: rendered += " :localpart"
             case .domain: rendered += " :domain"
+            case .user: rendered += " :user"
+            case .detail: rendered += " :detail"
             }
         }
         return rendered
@@ -259,6 +261,12 @@ private struct ProgramDumper {
     }
 
     private func inspect(_ options: MatchOptions, capabilities: inout Set<String>) {
+        switch options.addressPart {
+        case .user, .detail:
+            capabilities.insert("subaddress")
+        case .all, .localPart, .domain:
+            break
+        }
         if options.comparator == .asciiNumeric {
             capabilities.insert("comparator-i;ascii-numeric")
         }

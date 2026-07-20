@@ -221,7 +221,8 @@ extension Sieve {
     ///
     /// Implementations perform ASCII-case-insensitive header lookup and
     /// return unfolded, charset-decoded header values. Address results omit
-    /// phrases, comments, groups, and source routes.
+    /// phrases, comments, groups, and source routes. They may include semantic
+    /// ``Subaddress`` components resolved using the mail system's convention.
     public protocol Message {
         /// The number of octets in the Internet Message representation.
         var size: UInt64 { get }
@@ -298,6 +299,14 @@ extension Sieve {
         /// The domain part to the right of the address's `@` separator.
         public let domain: String
 
+        /// Semantic RFC 5233 subaddress components, when a detail is encoded.
+        ///
+        /// This value is `nil` when the address contains no detail sub-part or
+        /// when the message adapter cannot decompose the address according to
+        /// the encompassing mail system's subaddress convention. Sieve does
+        /// not infer a separator from ``localPart``.
+        public let subaddress: Subaddress?
+
         /// Creates a semantic address for Sieve comparisons.
         ///
         /// The initializer trusts that the components describe the same
@@ -307,10 +316,43 @@ extension Sieve {
         ///   - value: The complete phrase-free and route-free `addr-spec`.
         ///   - localPart: The address's local part.
         ///   - domain: The address's domain part.
-        public init(value: String, localPart: String, domain: String) {
+        ///   - subaddress: The semantic user and detail sub-parts when a
+        ///     detail is encoded, or `nil` otherwise.
+        public init(
+            value: String,
+            localPart: String,
+            domain: String,
+            subaddress: Subaddress? = nil
+        ) {
             self.value = value
             self.localPart = localPart
             self.domain = domain
+            self.subaddress = subaddress
+        }
+    }
+
+    /// The semantic RFC 5233 sub-parts of an address local part.
+    public struct Subaddress: Equatable, Hashable, Sendable, Codable {
+        /// The user sub-part of the local part.
+        public let user: String
+
+        /// The detail sub-part of the local part.
+        ///
+        /// An empty string represents an explicitly encoded zero-length
+        /// detail and remains distinguishable from an absent ``Subaddress``.
+        public let detail: String
+
+        /// Creates semantic subaddress components.
+        ///
+        /// The initializer does not validate these components against an
+        /// address or apply a site-specific separator convention.
+        ///
+        /// - Parameters:
+        ///   - user: The user sub-part of the address local part.
+        ///   - detail: The detail sub-part, which may be empty.
+        public init(user: String, detail: String) {
+            self.user = user
+            self.detail = detail
         }
     }
 

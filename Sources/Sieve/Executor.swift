@@ -165,7 +165,9 @@ internal struct Executor<M: Sieve.Message> {
                     return false
                 }
                 return addresses.contains { address in
-                    let value = addressValue(address, part: options.addressPart)
+                    guard let value = addressValue(address, part: options.addressPart) else {
+                        return false
+                    }
                     return keys.contains { matches(value, key: $0, options: options) }
                 }
             }
@@ -180,13 +182,14 @@ internal struct Executor<M: Sieve.Message> {
             }
             return parts.contains { part in
                 guard let address = message.envelopeAddress(for: asciiLowercased(part)) else { return false }
-                let value: String
+                let value: String?
                 switch address {
                 case .nullReversePath:
                     value = ""
                 case .address(let parsed):
                     value = addressValue(parsed, part: options.addressPart)
                 }
+                guard let value else { return false }
                 return keys.contains { matches(value, key: $0, options: options) }
             }
         }
@@ -295,11 +298,13 @@ internal struct Executor<M: Sieve.Message> {
         return keys.contains { matches(value, key: $0, options: options) }
     }
 
-    private func addressValue(_ address: Sieve.Address, part: AddressPart) -> String {
+    private func addressValue(_ address: Sieve.Address, part: AddressPart) -> String? {
         switch part {
         case .all: address.value
         case .localPart: address.localPart
         case .domain: address.domain
+        case .user: address.subaddress?.user ?? address.localPart
+        case .detail: address.subaddress?.detail
         }
     }
 
